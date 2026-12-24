@@ -3,7 +3,9 @@
   "_fields": {
     "letters": "u 大写 / l 小写 / phoneme 字母在单词里的常见发音 / example 例词",
     "words": "w 单词 / zh 中文 / theme 分组 / grade 学龄 / v 重读元音（质检用）/ sentence 例句 / zhSentence 例句中文",
-    "sentences": "en 英文 / zh 中文 / theme 分组"
+    "sentences": "en 英文 / zh 中文 / theme 分组 / grade 学龄（缺省 2）；新增只能追加到末尾",
+    "numbers": "en 英文说法 / digits 数字或时刻 / zh 中文 / theme 数字或时刻 / grade 学龄",
+    "phonics": "g 字母组合 / ipa 音素 / word 例词 / zh 例词中文 / phase 阶段 / grade 学龄"
   },
   "letters": [
     {
@@ -993,6 +995,1055 @@
       "zh": "有多少？",
       "theme": "提问",
       "grade": 1
+    },
+    {
+      "en": "Where is the bus stop?",
+      "zh": "公交站在哪里？",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "Where is the restroom?",
+      "zh": "洗手间在哪里？",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "How much is this?",
+      "zh": "这个多少钱？",
+      "theme": "购物",
+      "grade": 2
+    },
+    {
+      "en": "I would like some water.",
+      "zh": "我想要一些水。",
+      "theme": "点餐",
+      "grade": 2
+    },
+    {
+      "en": "Can I have an apple?",
+      "zh": "我可以要一个苹果吗？",
+      "theme": "点餐",
+      "grade": 2
+    },
+    {
+      "en": "This is delicious.",
+      "zh": "这个很好吃。",
+      "theme": "点餐",
+      "grade": 2
+    },
+    {
+      "en": "Could you repeat that, please?",
+      "zh": "请再说一遍好吗？",
+      "theme": "沟通",
+      "grade": 3
+    },
+    {
+      "en": "I do not understand.",
+      "zh": "我不明白。",
+      "theme": "沟通",
+      "grade": 3
+    },
+    {
+      "en": "Please speak slowly.",
+      "zh": "请说慢一点。",
+      "theme": "沟通",
+      "grade": 3
+    },
+    {
+      "en": "I need some help.",
+      "zh": "我需要帮助。",
+      "theme": "求助",
+      "grade": 2
+    },
+    {
+      "en": "Where are you from?",
+      "zh": "你来自哪里？",
+      "theme": "沟通",
+      "grade": 3
+    },
+    {
+      "en": "I am from China.",
+      "zh": "我来自中国。",
+      "theme": "沟通",
+      "grade": 3
+    },
+    {
+      "en": "Nice to see you again.",
+      "zh": "很高兴再次见到你。",
+      "theme": "社交",
+      "grade": 3
+    },
+    {
+      "en": "What is your name?",
+      "zh": "你叫什么名字？",
+      "theme": "社交",
+      "grade": 2
+    },
+    {
+      "en": "My name is Tom.",
+      "zh": "我叫汤姆。",
+      "theme": "社交",
+      "grade": 2
+    },
+    {
+      "en": "How old are you?",
+      "zh": "你几岁了？",
+      "theme": "社交",
+      "grade": 2
+    },
+    {
+      "en": "Let us go to the zoo.",
+      "zh": "我们去动物园吧。",
+      "theme": "出行",
+      "grade": 2
+    },
+    {
+      "en": "Turn left at the corner.",
+      "zh": "在拐角处向左转。",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "Turn right here.",
+      "zh": "在这里向右转。",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "It is next to the bank.",
+      "zh": "它在银行旁边。",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "How do I get there?",
+      "zh": "我怎么去那里？",
+      "theme": "出行",
+      "grade": 3
+    },
+    {
+      "en": "The bus is coming.",
+      "zh": "公交车来了。",
+      "theme": "出行",
+      "grade": 2
+    },
+    {
+      "en": "Wait for me, please.",
+      "zh": "请等等我。",
+      "theme": "社交",
+      "grade": 2
+    },
+    {
+      "en": "I am sorry I am late.",
+      "zh": "对不起我迟到了。",
+      "theme": "社交",
+      "grade": 3
+    },
+    {
+      "en": "Have a nice day!",
+      "zh": "祝你今天愉快！",
+      "theme": "礼貌",
+      "grade": 2
+    },
+    {
+      "en": "See you tomorrow!",
+      "zh": "明天见！",
+      "theme": "礼貌",
+      "grade": 2
+    },
+    {
+      "en": "Excuse me, please.",
+      "zh": "打扰一下。",
+      "theme": "礼貌",
+      "grade": 2
+    },
+    {
+      "en": "Here you are.",
+      "zh": "给你。",
+      "theme": "日常用语",
+      "grade": 2
+    },
+    {
+      "en": "It is time for lunch.",
+      "zh": "到吃午饭的时间了。",
+      "theme": "日常用语",
+      "grade": 3
+    },
+    {
+      "en": "Let us take a picture.",
+      "zh": "我们拍张照吧。",
+      "theme": "日常用语",
+      "grade": 3
+    }
+  ],
+  "numbers": [
+    {
+      "en": "Zero",
+      "digits": "0",
+      "zh": "零",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "One",
+      "digits": "1",
+      "zh": "一",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Two",
+      "digits": "2",
+      "zh": "二",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Three",
+      "digits": "3",
+      "zh": "三",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Four",
+      "digits": "4",
+      "zh": "四",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Five",
+      "digits": "5",
+      "zh": "五",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Six",
+      "digits": "6",
+      "zh": "六",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Seven",
+      "digits": "7",
+      "zh": "七",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Eight",
+      "digits": "8",
+      "zh": "八",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Nine",
+      "digits": "9",
+      "zh": "九",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Ten",
+      "digits": "10",
+      "zh": "十",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Eleven",
+      "digits": "11",
+      "zh": "十一",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Twelve",
+      "digits": "12",
+      "zh": "十二",
+      "grade": 1,
+      "theme": "数字"
+    },
+    {
+      "en": "Thirteen",
+      "digits": "13",
+      "zh": "十三",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Fourteen",
+      "digits": "14",
+      "zh": "十四",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Fifteen",
+      "digits": "15",
+      "zh": "十五",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Sixteen",
+      "digits": "16",
+      "zh": "十六",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Seventeen",
+      "digits": "17",
+      "zh": "十七",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Eighteen",
+      "digits": "18",
+      "zh": "十八",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Nineteen",
+      "digits": "19",
+      "zh": "十九",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Twenty",
+      "digits": "20",
+      "zh": "二十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Thirty",
+      "digits": "30",
+      "zh": "三十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Forty",
+      "digits": "40",
+      "zh": "四十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Fifty",
+      "digits": "50",
+      "zh": "五十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Sixty",
+      "digits": "60",
+      "zh": "六十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Seventy",
+      "digits": "70",
+      "zh": "七十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Eighty",
+      "digits": "80",
+      "zh": "八十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "Ninety",
+      "digits": "90",
+      "zh": "九十",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "One hundred",
+      "digits": "100",
+      "zh": "一百",
+      "grade": 2,
+      "theme": "数字"
+    },
+    {
+      "en": "One thousand",
+      "digits": "1000",
+      "zh": "一千",
+      "grade": 3,
+      "theme": "数字"
+    },
+    {
+      "en": "One o'clock",
+      "digits": "1:00",
+      "zh": "一点整",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Three o'clock",
+      "digits": "3:00",
+      "zh": "三点整",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Ten o'clock",
+      "digits": "10:00",
+      "zh": "十点整",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Half past one",
+      "digits": "1:30",
+      "zh": "一点半",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Half past six",
+      "digits": "6:30",
+      "zh": "六点半",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Quarter past two",
+      "digits": "2:15",
+      "zh": "两点一刻",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Quarter past nine",
+      "digits": "9:15",
+      "zh": "九点一刻",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Quarter to three",
+      "digits": "2:45",
+      "zh": "差一刻三点",
+      "grade": 3,
+      "theme": "时刻"
+    },
+    {
+      "en": "Quarter to seven",
+      "digits": "6:45",
+      "zh": "差一刻七点",
+      "grade": 3,
+      "theme": "时刻"
+    }
+  ],
+  "phonics": [
+    {
+      "g": "s",
+      "ipa": "/s/",
+      "word": "sun",
+      "zh": "太阳",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "a",
+      "ipa": "/æ/",
+      "word": "ant",
+      "zh": "蚂蚁",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "t",
+      "ipa": "/t/",
+      "word": "tap",
+      "zh": "水龙头",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "p",
+      "ipa": "/p/",
+      "word": "pig",
+      "zh": "猪",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "i",
+      "ipa": "/ɪ/",
+      "word": "ink",
+      "zh": "墨水",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "n",
+      "ipa": "/n/",
+      "word": "nose",
+      "zh": "鼻子",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "m",
+      "ipa": "/m/",
+      "word": "moon",
+      "zh": "月亮",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "d",
+      "ipa": "/d/",
+      "word": "dog",
+      "zh": "狗",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "g",
+      "ipa": "/g/",
+      "word": "gap",
+      "zh": "缺口",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "o",
+      "ipa": "/ɒ/",
+      "word": "ox",
+      "zh": "公牛",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "c",
+      "ipa": "/k/",
+      "word": "cat",
+      "zh": "猫",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "k",
+      "ipa": "/k/",
+      "word": "kid",
+      "zh": "小孩",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "ck",
+      "ipa": "/k/",
+      "word": "duck",
+      "zh": "鸭子",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "e",
+      "ipa": "/e/",
+      "word": "egg",
+      "zh": "鸡蛋",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "u",
+      "ipa": "/ʌ/",
+      "word": "cup",
+      "zh": "杯子",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "r",
+      "ipa": "/r/",
+      "word": "red",
+      "zh": "红色",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "h",
+      "ipa": "/h/",
+      "word": "hat",
+      "zh": "帽子",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "b",
+      "ipa": "/b/",
+      "word": "bus",
+      "zh": "公交车",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "f",
+      "ipa": "/f/",
+      "word": "fish",
+      "zh": "鱼",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "ff",
+      "ipa": "/f/",
+      "word": "puff",
+      "zh": "吹气",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "l",
+      "ipa": "/l/",
+      "word": "lion",
+      "zh": "狮子",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "ll",
+      "ipa": "/l/",
+      "word": "bell",
+      "zh": "铃铛",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "ss",
+      "ipa": "/s/",
+      "word": "kiss",
+      "zh": "亲吻",
+      "grade": 1,
+      "phase": "第1阶"
+    },
+    {
+      "g": "j",
+      "ipa": "/dʒ/",
+      "word": "juice",
+      "zh": "果汁",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "v",
+      "ipa": "/v/",
+      "word": "van",
+      "zh": "面包车",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "w",
+      "ipa": "/w/",
+      "word": "water",
+      "zh": "水",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "x",
+      "ipa": "/ks/",
+      "word": "box",
+      "zh": "盒子",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "y",
+      "ipa": "/j/",
+      "word": "yellow",
+      "zh": "黄色",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "z",
+      "ipa": "/z/",
+      "word": "zoo",
+      "zh": "动物园",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "zz",
+      "ipa": "/z/",
+      "word": "buzz",
+      "zh": "嗡嗡声",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "qu",
+      "ipa": "/kw/",
+      "word": "queen",
+      "zh": "女王",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ch",
+      "ipa": "/tʃ/",
+      "word": "chip",
+      "zh": "薯片",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "sh",
+      "ipa": "/ʃ/",
+      "word": "ship",
+      "zh": "船",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "th",
+      "ipa": "/θ/",
+      "word": "thin",
+      "zh": "瘦的",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ng",
+      "ipa": "/ŋ/",
+      "word": "ring",
+      "zh": "戒指",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ai",
+      "ipa": "/eɪ/",
+      "word": "rain",
+      "zh": "雨",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ee",
+      "ipa": "/iː/",
+      "word": "bee",
+      "zh": "蜜蜂",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "igh",
+      "ipa": "/aɪ/",
+      "word": "night",
+      "zh": "夜晚",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "oa",
+      "ipa": "/əʊ/",
+      "word": "boat",
+      "zh": "小船",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "oo",
+      "ipa": "/ʊ/",
+      "word": "book",
+      "zh": "书",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "oo",
+      "ipa": "/uː/",
+      "word": "food",
+      "zh": "食物",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ar",
+      "ipa": "/ɑː/",
+      "word": "car",
+      "zh": "汽车",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "or",
+      "ipa": "/ɔː/",
+      "word": "fork",
+      "zh": "叉子",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ur",
+      "ipa": "/ɜː/",
+      "word": "fur",
+      "zh": "毛皮",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ow",
+      "ipa": "/aʊ/",
+      "word": "cow",
+      "zh": "奶牛",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "oi",
+      "ipa": "/ɔɪ/",
+      "word": "coin",
+      "zh": "硬币",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ear",
+      "ipa": "/ɪə/",
+      "word": "ear",
+      "zh": "耳朵",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "air",
+      "ipa": "/eə/",
+      "word": "chair",
+      "zh": "椅子",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "ure",
+      "ipa": "/ʊə/",
+      "word": "pure",
+      "zh": "纯的",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "er",
+      "ipa": "/ə/",
+      "word": "tiger",
+      "zh": "老虎",
+      "grade": 2,
+      "phase": "第2阶"
+    },
+    {
+      "g": "bl",
+      "ipa": "/bl/",
+      "word": "black",
+      "zh": "黑色",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "br",
+      "ipa": "/br/",
+      "word": "bread",
+      "zh": "面包",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "cl",
+      "ipa": "/kl/",
+      "word": "climb",
+      "zh": "爬",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "cr",
+      "ipa": "/kr/",
+      "word": "crab",
+      "zh": "螃蟹",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "dr",
+      "ipa": "/dr/",
+      "word": "draw",
+      "zh": "画画",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "fl",
+      "ipa": "/fl/",
+      "word": "flower",
+      "zh": "花",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "fr",
+      "ipa": "/fr/",
+      "word": "frog",
+      "zh": "青蛙",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "gl",
+      "ipa": "/gl/",
+      "word": "glass",
+      "zh": "玻璃杯",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "gr",
+      "ipa": "/gr/",
+      "word": "green",
+      "zh": "绿色",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "pl",
+      "ipa": "/pl/",
+      "word": "plant",
+      "zh": "植物",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "st",
+      "ipa": "/st/",
+      "word": "star",
+      "zh": "星星",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "tr",
+      "ipa": "/tr/",
+      "word": "tree",
+      "zh": "树",
+      "grade": 3,
+      "phase": "第3阶"
+    },
+    {
+      "g": "ay",
+      "ipa": "/eɪ/",
+      "word": "play",
+      "zh": "玩",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ou",
+      "ipa": "/aʊ/",
+      "word": "house",
+      "zh": "房子",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ie",
+      "ipa": "/aɪ/",
+      "word": "tie",
+      "zh": "领带",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ea",
+      "ipa": "/iː/",
+      "word": "tea",
+      "zh": "茶",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "oy",
+      "ipa": "/ɔɪ/",
+      "word": "toy",
+      "zh": "玩具",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ir",
+      "ipa": "/ɜː/",
+      "word": "bird",
+      "zh": "鸟",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ue",
+      "ipa": "/uː/",
+      "word": "blue",
+      "zh": "蓝色",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "aw",
+      "ipa": "/ɔː/",
+      "word": "paw",
+      "zh": "爪子",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "wh",
+      "ipa": "/w/",
+      "word": "white",
+      "zh": "白色",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ph",
+      "ipa": "/f/",
+      "word": "phone",
+      "zh": "电话",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "ew",
+      "ipa": "/juː/",
+      "word": "new",
+      "zh": "新的",
+      "grade": 3,
+      "phase": "第4阶"
+    },
+    {
+      "g": "oe",
+      "ipa": "/əʊ/",
+      "word": "toe",
+      "zh": "脚趾",
+      "grade": 3,
+      "phase": "第4阶"
     }
   ]
 }

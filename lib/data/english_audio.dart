@@ -19,6 +19,7 @@ class EnglishAudioKeys {
   static String letterWord(String example) => 'letterword_$example';
   static String word(String word) => 'word_$word';
   static String wordSentence(String word) => 'sent_$word';
+  static String phonicsWord(String word) => 'phonics_$word';
   static String sentence(int index) =>
       'sentence_${index.toString().padLeft(2, '0')}';
 

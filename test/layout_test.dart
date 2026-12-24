@@ -570,6 +570,64 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('听音打字题：有提示与输入框，容错判对', (tester) async {
+      final entry = kEnglishTopic.entries.firstWhere((p) => p.title == 'apple');
+      final session = QuizSession(
+        questions: <Question>[
+          Question(
+            kind: QuestionKind.englishDictation,
+            poem: entry,
+            prompt: '听一听，把单词写下来',
+            focus: '',
+            key: 'en-dictation-apple',
+            typedAnswer: 'apple',
+            hint: 'a _ _ _ _',
+          ),
+        ],
+        total: 1,
+        topic: kEnglishTopic,
+        plan: planOfGrade(GradeLevel.g1, kEnglishTopic),
+        careerMode: false,
+      );
+      await pumpAt(
+        tester,
+        phone,
+        () => QuizPage(session: session, onFinish: (_) async {}),
+      );
+      expect(find.textContaining('a _ _ _ _'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      // 少一个字母也算对（容错判定）。
+      await tester.enterText(find.byType(TextField), 'aple');
+      await tester.pump();
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+      expect(find.text('答对了'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('英语组有英语与拼读两个二级 tab', (tester) async {
+      final stores = <String, ProgressStore>{
+        for (final t in kTopics)
+          t.id: await ProgressStore.load(topicId: t.id),
+      };
+      final profile = await loadProfile(birth: (2018, 9));
+      await pumpAt(
+        tester,
+        tabletLandscape,
+        () => HomePage(
+          store: stores[kEnglishTopic.id]!,
+          topic: kEnglishTopic,
+          profile: profile,
+          stores: stores,
+          topics: kTopics,
+          onSwitchTopic: (_) {},
+        ),
+      );
+      expect(find.text('英语'), findsWidgets);
+      expect(find.text('拼读'), findsWidgets, reason: '英语组应出现拼读二级 tab');
+      expect(tester.takeException(), isNull);
+    });
+
     for (final (name, size) in <(String, Size)>[
       ('手机', phone),
       ('平板横屏', tabletLandscape),

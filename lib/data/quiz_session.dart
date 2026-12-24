@@ -102,6 +102,7 @@ QuizSession buildSession({
   List<String> preferPoemIds = const <String>[],
   Set<String> excludePoemIds = const <String>{},
   Set<String> practicedIds = const <String>{},
+  Set<String> masteredIds = const <String>{},
   bool careerMode = false,
   Random? random,
 }) {
@@ -122,6 +123,7 @@ QuizSession buildSession({
     preferPoemIds: preferPoemIds,
     excludePoemIds: excludePoemIds,
     practicedIds: practicedIds,
+    masteredIds: masteredIds,
     optionCount: effectivePlan.optionCount,
     gradeWeights: effectivePlan.weights,
     kindWeights: effectivePlan.kindWeights,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/english.dart';
 import '../data/english_audio.dart';
+import '../data/phonics.dart';
 import '../data/speech_audio.dart';
 import '../data/topic.dart';
 import '../models/question.dart';
@@ -23,6 +24,7 @@ class SpeakButton extends StatefulWidget {
     this.size = 56,
     this.color,
     this.label,
+    this.rate = 1.0,
   });
 
   /// 英语或拼音的音频键，为 null 时按钮不可用。
@@ -32,6 +34,9 @@ class SpeakButton extends StatefulWidget {
 
   /// 按钮旁的文字说明，如「再听一遍」。
   final String? label;
+
+  /// 播放速度：1.0 常速；0.7 慢速（`EnglishPrompt` 与词条列表的慢速按钮）。
+  final double rate;
 
   @override
   State<SpeakButton> createState() => _SpeakButtonState();
@@ -48,7 +53,7 @@ class _SpeakButtonState extends State<SpeakButton> {
       _loading = true;
       _failed = false;
     });
-    final ok = await SpeechAudio.instance.play(key);
+    final ok = await SpeechAudio.instance.play(key, rate: widget.rate);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -151,10 +156,23 @@ class EnglishPrompt extends StatelessWidget {
     return Column(
       children: <Widget>[
         if (audioOnly) ...<Widget>[
-          SpeakButton(
-            audioKey: key,
-            size: enlarged ? 96 : 72,
-            label: verdict == null ? '点这里听' : '再听一遍',
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SpeakButton(
+                audioKey: key,
+                size: enlarged ? 96 : 72,
+                label: verdict == null ? '点这里听' : '再听一遍',
+              ),
+              const SizedBox(width: 12),
+              SpeakButton(
+                audioKey: key,
+                size: enlarged ? 64 : 52,
+                rate: 0.7,
+                label: '慢速',
+              ),
+            ],
           ),
         ] else ...<Widget>[
           // 词 / 字母：只给词与喇叭，不给插画（认词义题画图等于给答案）。
@@ -197,6 +215,17 @@ class EnglishPrompt extends StatelessWidget {
       case QuestionKind.englishSentence:
         // 句子条目的 id 里没有下标，用文本反查。
         return _sentenceKeyOf(entry.title);
+      case QuestionKind.englishDictation:
+        // 听音打字：单词播单词音频，句子/短语播句子音频。
+        if (_sentenceKeyOf(entry.title) != null) {
+          return _sentenceKeyOf(entry.title);
+        }
+        return EnglishAudioKeys.word(entry.title);
+      case QuestionKind.phonicsSound:
+        // 听音辨字母组合：播例词音频。
+        return entry.lines.isEmpty
+            ? null
+            : EnglishAudioKeys.phonicsWord(entry.lines.first);
       default:
         return null;
     }
@@ -227,7 +256,15 @@ class EntrySpeakButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final key = audioKeyForEntry(title, group);
     if (key == null) return const SizedBox.shrink();
-    return SpeakButton(audioKey: key, size: 40);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SpeakButton(audioKey: key, size: 40),
+        const SizedBox(width: 4),
+        SpeakButton(audioKey: key, size: 40, rate: 0.7, label: '慢速'),
+      ],
+    );
   }
 
   /// 条目 → 音频键。找不到对应音频时返回 null（按钮不显示）。
@@ -235,9 +272,18 @@ class EntrySpeakButton extends StatelessWidget {
     if (group == '元音字母' || group == '辅音字母') {
       return EnglishAudioKeys.letter(title);
     }
+    // 拼读条目：按「阶段 + 字母组合」找到例词音频。
+    if (RegExp(r'^第[1-4]阶$').hasMatch(group)) {
+      for (final p in kPhonics) {
+        if (p.dynasty == group && p.title == title && p.lines.isNotEmpty) {
+          return EnglishAudioKeys.phonicsWord(p.lines.first);
+        }
+      }
+      return null;
+    }
     final idx = kEnglishSentenceTexts.indexOf(title);
     if (idx >= 0) return EnglishAudioKeys.sentence(idx);
-    // 剩下的是单词。只接受纯字母，避免把中文条目误当单词。
+    // 剩下的是单词。只接受纯字母，避免把中文条目或数字条目误当单词。
     if (RegExp(r'^[a-z]+$').hasMatch(title)) {
       return EnglishAudioKeys.word(title);
     }

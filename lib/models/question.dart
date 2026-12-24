@@ -3,7 +3,7 @@ import 'poem.dart';
 /// 题型。前六种针对诗句（含线索猜诗与场景选句），中间两种针对拼音读音，
 /// 算式题型见 [isMathKind]，成语四型针对成语（含情境套用），
 /// 文学常识/歇后语/错别字/文言各一型，词语两型针对同义/反义，
-/// 最后五种针对英语（以听为主）。
+/// 英语五种 + 听音打字/数字互转 + 拼读两种。
 ///
 /// 一个科目只会用到其中一部分（见 `Topic.kinds`），引擎按题型分派。
 enum QuestionKind {
@@ -35,6 +35,10 @@ enum QuestionKind {
   englishCase,
   englishSpell,
   englishSentence,
+  englishDictation,
+  englishNumber,
+  phonicsSound,
+  phonicsBlend,
 }
 
 extension QuestionKindLabel on QuestionKind {
@@ -67,6 +71,10 @@ extension QuestionKindLabel on QuestionKind {
         QuestionKind.englishCase => '大小写',
         QuestionKind.englishSpell => '拼单词',
         QuestionKind.englishSentence => '听句选义',
+        QuestionKind.englishDictation => '听音打字',
+        QuestionKind.englishNumber => '数字互转',
+        QuestionKind.phonicsSound => '听音辨音',
+        QuestionKind.phonicsBlend => '拼读合成',
       };
 }
 
@@ -94,12 +102,17 @@ bool usesLatinText(QuestionKind kind) =>
     isPinyinKind(kind) || kind == QuestionKind.idiomPinyin;
 
 /// 是否为英语题型（拉丁字母内容，朗读是主要输入通道）。
+/// 拼读两种与数字互转同样是英文字母内容，走同一套渲染。
 bool isEnglishKind(QuestionKind kind) =>
     kind == QuestionKind.englishListen ||
     kind == QuestionKind.englishMeaning ||
     kind == QuestionKind.englishCase ||
     kind == QuestionKind.englishSpell ||
-    kind == QuestionKind.englishSentence;
+    kind == QuestionKind.englishSentence ||
+    kind == QuestionKind.englishDictation ||
+    kind == QuestionKind.englishNumber ||
+    kind == QuestionKind.phonicsSound ||
+    kind == QuestionKind.phonicsBlend;
 
 /// 是否为算式类题型（题目围绕口算展开）。
 bool isMathKind(QuestionKind kind) =>
@@ -137,6 +150,8 @@ class Question {
     this.charPool = const [],
     this.note = '',
     this.extraClue = '',
+    this.typedAnswer = '',
+    this.hint = '',
   });
 
   final QuestionKind kind;
@@ -169,11 +184,20 @@ class Question {
   /// 为空表示本题只有第一档线索。其他题型恒为空。
   final String extraClue;
 
+  /// 打字题（听音打字）的标准答案；其他题型为空。
+  final String typedAnswer;
+
+  /// 打字题的首字母 / 字数提示（如 `c _ _`）；其他题型为空。
+  final String hint;
+
   /// 是否为填空题（从候选字池里点选补齐）。拼单词与补诗句、补成语同属一类。
   bool get isBlank =>
       kind == QuestionKind.blank ||
       kind == QuestionKind.idiomBlank ||
       kind == QuestionKind.englishSpell;
+
+  /// 是否为打字题（键盘输入，容错判定）。
+  bool get isTyping => kind == QuestionKind.englishDictation;
 
   /// 算式题同样用 [focus] 展示题干、[options] 展示候选。
   bool get isMath => isMathKind(kind);
@@ -195,5 +219,6 @@ class Question {
   /// 判题前可能再补一条名句线索（[extraClue]），按正文小段排而不是单个大词。
   bool get isPoemRiddle => kind == QuestionKind.poemRiddle;
 
-  String get answerText => isBlank ? answerChars.join() : options[answerIndex];
+  String get answerText =>
+      isTyping ? typedAnswer : (isBlank ? answerChars.join() : options[answerIndex]);
 }

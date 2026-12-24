@@ -37,6 +37,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 BANK = ROOT / "tool" / "english_bank.json"
 DART_OUT = ROOT / "lib" / "data" / "english.dart"
+PHONICS_OUT = ROOT / "lib" / "data" / "phonics.dart"
 AUDIO_OUT = ROOT / "assets" / "audio" / "en"
 
 TTS_MODEL = "qwen-audio-3.1-tts-plus"
@@ -103,6 +104,39 @@ def check_bank(bank: dict) -> list[str]:
             problems.append(f"句子重复：{en}")
         seen_s.add(en)
 
+    seen_n = set()
+    seen_digits = set()
+    for item in bank.get("numbers", []):
+        en = item["en"]
+        if en in seen_n:
+            problems.append(f"数字英文重复：{en}")
+        seen_n.add(en)
+        digits = item["digits"]
+        if digits in seen_digits:
+            problems.append(f"数字形式重复：{digits}")
+        seen_digits.add(digits)
+        if not item.get("zh"):
+            problems.append(f"数字 {en} 缺中文释义")
+
+    seen_word = set()
+    seen_pid = set()
+    for item in bank.get("phonics", []):
+        g = item["g"]
+        pid = (item["phase"], g, item["ipa"])
+        if pid in seen_pid:
+            problems.append(f"拼读条目重复：{pid}")
+        seen_pid.add(pid)
+        word = item["word"]
+        if word in seen_word:
+            problems.append(f"拼读例词重复：{word}（音频文件名会撞车）")
+        seen_word.add(word)
+        if not g or not item.get("ipa", "").startswith("/"):
+            problems.append(f"拼读条目格式不对：{g} {item.get('ipa')}")
+        if not item.get("zh"):
+            problems.append(f"拼读例词 {word} 缺中文释义")
+        if not item.get("phase", "").startswith("第"):
+            problems.append(f"拼读条目缺阶段：{g}")
+
     # 音频文件名由条目内容派生，两个字母共用同一个例词（如 I 与 P 都用 pig）
     # 会让后者覆盖前者的音频，孩子听到的例词就和卡片上的不一致。
     names = [name for name, _ in audio_jobs(bank)]
@@ -168,11 +202,24 @@ def emit_dart(bank: dict) -> str:
         )
     add("];")
     add("")
-    add("/// 英语题库全集。三个层按学龄递进：字母与自然拼读 → 主题词 → 日常短句。")
+    add("/// 数字与时刻条目：`title` 是英文说法，`author` 是数字/时刻形式，")
+    add("/// `dynasty` 是分组（数字 / 时刻），`lines` 是中文释义。")
+    add("const List<Poem> kEnglishNumbers = <Poem>[")
+    for item in bank.get("numbers", []):
+        add(
+            "  Poem(title: {}, author: {}, dynasty: {}, grade: {}, lines: <String>[{}]),".format(
+                dart_str(item["en"]), dart_str(item["digits"]),
+                dart_str(item["theme"]), item["grade"], dart_str(item["zh"]),
+            )
+        )
+    add("];")
+    add("")
+    add("/// 英语题库全集。四个层按学龄递进：字母与自然拼读 → 主题词 → 日常短句与短语 → 数字与时刻。")
     add("const List<Poem> kEnglish = <Poem>[")
     add("  ...kEnglishLetters,")
     add("  ...kEnglishWords,")
     add("  ...kEnglishSentences,")
+    add("  ...kEnglishNumbers,")
     add("];")
     add("")
     add("/// 逐字母朗读用的字母名文本（如 C → `see`）。")
@@ -192,6 +239,31 @@ def emit_dart(bank: dict) -> str:
     add("const List<String> kEnglishSentenceTexts = <String>[")
     for item in bank["sentences"]:
         add("  {},".format(dart_str(item["en"])))
+    add("];")
+    add("")
+    return "\n".join(lines)
+
+
+def emit_phonics_dart(bank: dict) -> str:
+    """拼读科目题库。与英语同源（同一份 bank、同一条音频管线），单独成文件。"""
+    lines: list[str] = []
+    add = lines.append
+
+    add("// 由 tool/gen_english.py 从 tool/english_bank.json 生成，不要手改。")
+    add("// 改题库请改 JSON 后重跑脚本；文本与音频文件名必须一一对应。")
+    add("")
+    add("import '../models/poem.dart';")
+    add("")
+    add("/// 拼读条目：`title` 是字母组合（grapheme），`author` 是音素，")
+    add("/// `dynasty` 是阶段（第1阶~第4阶），`lines` 依次是例词与中文释义。")
+    add("const List<Poem> kPhonics = <Poem>[")
+    for item in bank.get("phonics", []):
+        add(
+            "  Poem(title: {}, author: {}, dynasty: {}, grade: {}, lines: <String>[{}, {}]),".format(
+                dart_str(item["g"]), dart_str(item["ipa"]), dart_str(item["phase"]),
+                item["grade"], dart_str(item["word"]), dart_str(item["zh"]),
+            )
+        )
     add("];")
     add("")
     return "\n".join(lines)
@@ -226,6 +298,9 @@ def audio_jobs(bank: dict) -> list[tuple[str, str]]:
         jobs.append((f"sent_{item['w']}", text_for(f"sent_{item['w']}", item["sentence"])))
     for i, item in enumerate(bank["sentences"]):
         jobs.append((f"sentence_{i:02d}", text_for(f"sentence_{i:02d}", item["en"])))
+    for item in bank.get("phonics", []):
+        name = f"phonics_{item['word']}"
+        jobs.append((name, text_for(name, item["word"].capitalize() + ".")))
     return jobs
 
 
@@ -247,6 +322,9 @@ TEXT_OVERRIDES = {
     # 且转码链路无关——`Hi.` 的 mp3 与同款 32k opus 都识别为 Hi。
     # 只改合成文本，题库与题面仍是 `Hi!`。
     "sentence_25": "Hi.",
+    # 拼读例词：与字母例词同类的短词改写（egg 裸词被读成字母，ox 加冠词更稳）。
+    "phonics_egg": "The egg.",
+    "phonics_ox": "An ox.",
 }
 
 # 与 TEXT_OVERRIDES 同步的期望文本表由 verify_english_audio.py 单独维护，
@@ -381,6 +459,9 @@ def main() -> int:
     with DART_OUT.open("w", encoding="utf-8", newline="\n") as f:
         f.write(emit_dart(bank))
     print(f"写入 {DART_OUT.relative_to(ROOT)}")
+    with PHONICS_OUT.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(emit_phonics_dart(bank))
+    print(f"写入 {PHONICS_OUT.relative_to(ROOT)}")
 
     jobs = audio_jobs(bank)
     print(f"音频任务 {len(jobs)} 条（音色 {VOICE}）")

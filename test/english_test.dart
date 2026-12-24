@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poem_quiz/data/english.dart';
+import 'package:poem_quiz/data/english_answer.dart';
 import 'package:poem_quiz/data/english_audio.dart';
+import 'package:poem_quiz/data/phonics.dart';
 import 'package:poem_quiz/data/quiz_engine.dart';
 import 'package:poem_quiz/data/topics.dart';
 import 'package:poem_quiz/models/question.dart';
@@ -78,11 +80,61 @@ void main() {
         QuestionKind.englishCase,
         QuestionKind.englishSpell,
         QuestionKind.englishSentence,
+        QuestionKind.englishDictation,
+        QuestionKind.englishNumber,
       });
       for (final k in kEnglishTopic.kinds) {
         expect(isEnglishKind(k), isTrue);
       }
       expect(kEnglishTopic.kinds.contains(QuestionKind.blank), isFalse);
+    });
+
+    test('数字与时刻条目：id 唯一、数字形式唯一、每档有题', () {
+      expect(kEnglishNumbers, isNotEmpty);
+      final ids = kEnglishNumbers.map((e) => e.id).toSet();
+      expect(ids.length, kEnglishNumbers.length, reason: '数字条目 id 重复');
+      final digits = kEnglishNumbers.map((e) => e.author).toSet();
+      expect(digits.length, kEnglishNumbers.length, reason: '数字形式重复');
+      final grades = kEnglishNumbers.map((e) => e.grade).toSet();
+      for (final g in <int>[1, 2, 3]) {
+        expect(grades.contains(g), isTrue, reason: '数字题库缺少 $g 年级');
+      }
+      for (final e in kEnglishNumbers) {
+        expect(e.dynasty == '数字' || e.dynasty == '时刻', isTrue,
+            reason: '${e.title} 分组不对：${e.dynasty}');
+        expect(RegExp(r'^[0-9:]+$').hasMatch(e.author), isTrue,
+            reason: '${e.title} 的 author 应是数字形式：${e.author}');
+        expect(e.lines, isNotEmpty, reason: '${e.title} 缺中文释义');
+      }
+    });
+
+    test('常用短语已追加到句子末尾且与已有句子不重复', () {
+      final texts = kEnglishSentences.map((e) => e.title).toList();
+      expect(texts.toSet().length, texts.length, reason: '句子/短语重复');
+      final phraseThemes = kEnglishSentences.map((e) => e.dynasty).toSet();
+      for (final t in <String>['出行', '点餐', '沟通', '社交']) {
+        expect(phraseThemes.contains(t), isTrue, reason: '缺少「$t」类短语');
+      }
+      // 新增只能追加：新短语的下标必须大于早期 47 句的下标。
+      expect(kEnglishSentences.length, greaterThan(47));
+    });
+
+    test('拼读题库：id 唯一、例词唯一、每阶有题、有中文释义', () {
+      expect(kPhonics, isNotEmpty);
+      final ids = kPhonics.map((e) => e.id).toSet();
+      expect(ids.length, kPhonics.length, reason: '拼读条目 id 重复');
+      final words = kPhonics.map((e) => e.lines.first).toSet();
+      expect(words.length, kPhonics.length, reason: '拼读例词重复会撞音频文件名');
+      final phases = kPhonics.map((e) => e.dynasty).toSet();
+      for (final p in <String>['第1阶', '第2阶', '第3阶', '第4阶']) {
+        expect(phases.contains(p), isTrue, reason: '拼读缺少 $p');
+      }
+      for (final e in kPhonics) {
+        expect(e.author.startsWith('/'), isTrue, reason: '${e.title} 缺音素');
+        expect(e.lines.length, 2, reason: '${e.title} 应有例词与中文');
+        expect(e.lines.first, isNotEmpty);
+        expect(e.lines.last, isNotEmpty);
+      }
     });
 
     test('每个单词都配了插画', () {
@@ -283,6 +335,141 @@ void main() {
       }
     });
 
+    test('听音打字：单词与句子都能出，题干留空、有提示与标准答案', () {
+      final engine = englishEngine(53);
+      var wordCount = 0;
+      var sentenceCount = 0;
+      for (var round = 0; round < 20; round++) {
+        for (final q in engine.generate(
+          count: 10,
+          kinds: <QuestionKind>{QuestionKind.englishDictation},
+          gradeWeights: allGrades(),
+        )) {
+          expect(q.isTyping, isTrue);
+          expect(q.focus, isEmpty, reason: '听音题不能把答案写在题干里');
+          expect(q.typedAnswer, q.poem.title);
+          expect(q.answerText, q.typedAnswer);
+          expect(q.hint, isNotEmpty, reason: '打字题应给首字母提示');
+          if (q.poem.title.contains(' ')) {
+            sentenceCount++;
+          } else {
+            wordCount++;
+          }
+        }
+      }
+      expect(wordCount, greaterThan(0));
+      expect(sentenceCount, greaterThan(0));
+    });
+
+    test('数字互转：两个方向都能出，选项唯一且答案与题干对应', () {
+      final engine = englishEngine(59);
+      var d2e = 0;
+      var e2d = 0;
+      for (var round = 0; round < 20; round++) {
+        for (final q in engine.generate(
+          count: 10,
+          kinds: <QuestionKind>{QuestionKind.englishNumber},
+          gradeWeights: allGrades(),
+        )) {
+          expect(q.kind, QuestionKind.englishNumber);
+          expect(q.options.toSet().length, q.options.length,
+              reason: '数字题选项重复：${q.options}');
+          if (q.focus == q.poem.author) {
+            d2e++;
+            expect(q.answerText, q.poem.title);
+            for (final o in q.options) {
+              expect(o, isNot(RegExp(r'^\d+$')), reason: '数字→英文的选项应是英文');
+            }
+          } else {
+            e2d++;
+            expect(q.focus, q.poem.title);
+            expect(q.answerText, q.poem.author);
+          }
+        }
+      }
+      expect(d2e, greaterThan(0));
+      expect(e2d, greaterThan(0));
+    });
+
+    test('拼读科目只出拼读题型，两型都能出满一局', () {
+      expect(kPhonicsTopic.kinds, <QuestionKind>{
+        QuestionKind.phonicsSound,
+        QuestionKind.phonicsBlend,
+      });
+      for (final k in kPhonicsTopic.kinds) {
+        expect(isEnglishKind(k), isTrue);
+      }
+      for (final kind in kPhonicsTopic.kinds) {
+        final engine = QuizEngine(poems: kPhonics, random: Random(61));
+        var produced = 0;
+        for (var round = 0; round < 8; round++) {
+          produced += engine.generate(
+            count: 6,
+            kinds: <QuestionKind>{kind},
+            gradeWeights: const <int, double>{1: 1.0, 2: 1.0, 3: 1.0},
+          ).length;
+        }
+        expect(produced, greaterThan(0), reason: '$kind 一道题都出不来');
+      }
+    });
+
+    test('拼读听音：题干留空，干扰项不在例词里出现，答案唯一', () {
+      final engine = QuizEngine(poems: kPhonics, random: Random(67));
+      for (var round = 0; round < 20; round++) {
+        for (final q in engine.generate(
+          count: 8,
+          kinds: <QuestionKind>{QuestionKind.phonicsSound},
+          gradeWeights: const <int, double>{1: 1.0, 2: 1.0, 3: 1.0},
+        )) {
+          expect(q.focus, isEmpty);
+          expect(q.options.toSet().length, q.options.length);
+          expect(q.answerText, q.poem.title);
+          final word = q.poem.lines.first.toLowerCase();
+          for (final o in q.options) {
+            if (o == q.answerText) continue;
+            expect(word.contains(o.toLowerCase()), isFalse,
+                reason: '干扰项 $o 也出现在例词 $word 里，会变成第二个正确答案');
+          }
+        }
+      }
+    });
+
+    test('拼读合成：题干是切块的字母组合，答案是例词', () {
+      final engine = QuizEngine(poems: kPhonics, random: Random(71));
+      for (var round = 0; round < 20; round++) {
+        for (final q in engine.generate(
+          count: 8,
+          kinds: <QuestionKind>{QuestionKind.phonicsBlend},
+          gradeWeights: const <int, double>{1: 1.0, 2: 1.0, 3: 1.0},
+        )) {
+          expect(q.focus, contains(' · '));
+          expect(q.focus.replaceAll(' · ', ''), q.answerText,
+              reason: '切块拼回去应等于答案词');
+          expect(q.answerText, q.poem.lines.first);
+          expect(q.options.toSet().length, q.options.length);
+        }
+      }
+    });
+
+    test('已掌握条目排到最后：还有未掌握可出时不出已掌握', () {
+      final engine = englishEngine(73);
+      final mastered = kEnglish
+          .firstWhere((p) => p.title == 'cat')
+          .id;
+      final allIds = kEnglish.map((p) => p.id).toSet();
+      for (var round = 0; round < 10; round++) {
+        final qs = engine.generate(
+          count: 10,
+          kinds: kEnglishTopic.kinds,
+          gradeWeights: allGrades(),
+          practicedIds: allIds,
+          masteredIds: <String>{mastered},
+        );
+        expect(qs.any((q) => q.poem.id == mastered), isFalse,
+            reason: '未掌握条目还很多，不应轮到已掌握的 cat');
+      }
+    });
+
     test('题库不足时按实际题数返回，不崩', () {
       final engine = englishEngine(43);
       final qs = engine.generate(
@@ -308,6 +495,10 @@ void main() {
       expect(EnglishAudioKeys.sentence(13), 'sentence_13');
     });
 
+    test('拼读例词键名与生成脚本一致', () {
+      expect(EnglishAudioKeys.phonicsWord('ship'), 'phonics_ship');
+    });
+
     test('学习页按分组选对键：字母读字母名，句子读整句', () {
       expect(EntrySpeakButton.audioKeyForEntry('C', '辅音字母'), 'letter_c');
       expect(EntrySpeakButton.audioKeyForEntry('cat', '动物'), 'word_cat');
@@ -318,6 +509,15 @@ void main() {
       expect(EntrySpeakButton.audioKeyForEntry('静夜思', '唐'), isNull);
     });
 
+    test('拼读条目按阶段找例词音频，数字条目没有音频键', () {
+      expect(
+        EntrySpeakButton.audioKeyForEntry('sh', '第2阶'),
+        EnglishAudioKeys.phonicsWord('ship'),
+      );
+      expect(EntrySpeakButton.audioKeyForEntry('Twenty', '数字'), isNull);
+      expect(EntrySpeakButton.audioKeyForEntry('Quarter to three', '时刻'), isNull);
+    });
+
     test('题库里每个词都能反查到音频键', () {
       for (final e in kEnglishWords) {
         expect(EntrySpeakButton.audioKeyForEntry(e.title, e.dynasty), isNotNull,
@@ -326,6 +526,66 @@ void main() {
       for (final e in kEnglishLetters) {
         expect(EntrySpeakButton.audioKeyForEntry(e.title, e.dynasty), isNotNull);
       }
+    });
+  });
+
+  group('打字题容错判定', () {
+    test('大小写与标点归一', () {
+      expect(matchesEnglishAnswer(input: '  Cat ', target: 'cat'), isTrue);
+      expect(matchesEnglishAnswer(input: 'hello', target: 'Hello!'), isTrue);
+    });
+
+    test('冠词容忍', () {
+      expect(
+        matchesEnglishAnswer(input: 'cat is black', target: 'The cat is black.'),
+        isTrue,
+      );
+      expect(
+        matchesEnglishAnswer(input: 'I have an apple', target: 'I have apple.'),
+        isTrue,
+      );
+    });
+
+    test('同义词与缩写归一', () {
+      expect(matchesEnglishAnswer(input: 'thanks', target: 'Thank you.'), isTrue);
+      expect(matchesEnglishAnswer(input: 'hi', target: 'Hello!'), isTrue);
+      expect(
+        matchesEnglishAnswer(input: "I'm hungry", target: 'I am hungry.'),
+        isTrue,
+      );
+    });
+
+    test('数字等价', () {
+      expect(matchesEnglishAnswer(input: '20', target: 'Twenty'), isTrue);
+      expect(matchesEnglishAnswer(input: '100', target: 'One hundred'), isTrue);
+      expect(matchesEnglishAnswer(input: 'two', target: '2'), isTrue);
+    });
+
+    test('短词不容忍错拼，长子允许 1~2 个编辑', () {
+      expect(matchesEnglishAnswer(input: 'cot', target: 'cat'), isFalse);
+      expect(matchesEnglishAnswer(input: 'aple', target: 'apple'), isTrue);
+      expect(
+        matchesEnglishAnswer(input: 'buterfly', target: 'butterfly'),
+        isTrue,
+      );
+      expect(
+        matchesEnglishAnswer(input: 'completelywrong', target: 'butterfly'),
+        isFalse,
+      );
+    });
+
+    test('子串包含要求长短比 ≥ 0.6', () {
+      expect(matchesEnglishAnswer(input: 'good', target: 'Good morning!'), isFalse);
+      expect(
+        matchesEnglishAnswer(input: 'how are', target: 'How are you?'),
+        isTrue,
+      );
+    });
+
+    test('空输入不算对，斜杠分隔多答案都接受', () {
+      expect(matchesEnglishAnswer(input: '   ', target: 'cat'), isFalse);
+      expect(matchesEnglishAnswer(input: 'mom', target: 'mom/mother'), isTrue);
+      expect(matchesEnglishAnswer(input: 'mother', target: 'mom/mother'), isTrue);
     });
   });
 

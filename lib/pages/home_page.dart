@@ -248,6 +248,7 @@ class _HomePageState extends State<HomePage> {
           ? _store.masteredPoemIds
           : const <String>{},
       practicedIds: _store.practicedEntryIds,
+      masteredIds: _store.masteredEntryIds,
       careerMode: _mode.isCareer,
     );
 

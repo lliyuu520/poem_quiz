@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, BoxParentData, RenderObjectWithChildMixin;
 
+import '../data/english_answer.dart';
 import '../data/english_audio.dart';
 import '../data/pinyin_audio.dart';
 import '../data/progress_store.dart';
@@ -43,6 +44,9 @@ class _QuizPageState extends State<QuizPage> {
   int? _selectedIndex;
   final List<int> _pickedChars = <int>[];
 
+  /// 听音打字题的输入框。
+  final TextEditingController _typing = TextEditingController();
+
   /// 判题结果：null 未判、true 对、false 错。
   bool? _verdict;
 
@@ -65,6 +69,7 @@ class _QuizPageState extends State<QuizPage> {
 
   @override
   void dispose() {
+    _typing.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -92,6 +97,19 @@ class _QuizPageState extends State<QuizPage> {
   void _undoChar() {
     if (_locked || _pickedChars.isEmpty) return;
     setState(() => _pickedChars.removeLast());
+  }
+
+  /// 听音打字提交：走容错纯函数（大小写/标点/冠词/数字/近拼写都算对）。
+  void _submitTyping() {
+    if (_locked) return;
+    final input = _typing.text;
+    if (input.trim().isEmpty) return;
+    FocusScope.of(context).unfocus();
+    final correct = matchesEnglishAnswer(
+      input: input,
+      target: _question.typedAnswer,
+    );
+    _reveal(correct: correct);
   }
 
   void _reveal({required bool correct}) {
@@ -136,6 +154,7 @@ class _QuizPageState extends State<QuizPage> {
       _question = widget.session.current;
       _selectedIndex = null;
       _pickedChars.clear();
+      _typing.clear();
       _verdict = null;
       _locked = false;
       _clueRevealed = false;
@@ -383,8 +402,17 @@ class _QuizPageState extends State<QuizPage> {
     );
   }
 
-  /// 作答区：填空题是字块池，选择题是选项列表。宽屏下放大触控与字号。
+  /// 作答区：填空题是字块池，打字题是输入框，选择题是选项列表。宽屏下放大触控与字号。
   Widget _answerArea({bool enlarged = false}) {
+    if (_question.isTyping) {
+      return _TypingAnswerArea(
+        question: _question,
+        controller: _typing,
+        verdict: _verdict,
+        onSubmit: _submitTyping,
+        enlarged: enlarged,
+      );
+    }
     if (_question.isBlank) {
       return _BlankAnswerArea(
         question: _question,
@@ -1123,6 +1151,105 @@ class _OptionTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 听音打字题：提示（首字母 + 下划线）+ 输入框 + 确认按钮。
+///
+/// 判定不在这里做——由答题页调 `matchesEnglishAnswer` 容错纯函数；
+/// 这个组件只管收集输入与展示提示/禁用态。
+class _TypingAnswerArea extends StatelessWidget {
+  const _TypingAnswerArea({
+    required this.question,
+    required this.controller,
+    required this.verdict,
+    required this.onSubmit,
+    this.enlarged = false,
+  });
+
+  final Question question;
+  final TextEditingController controller;
+  final bool? verdict;
+  final VoidCallback onSubmit;
+
+  /// 宽屏舞台模式：字号与输入框放大。
+  final bool enlarged;
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = verdict != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (question.hint.isNotEmpty) ...<Widget>[
+          Text(
+            '提示：${question.hint}',
+            textAlign: TextAlign.center,
+            style: serif(
+              enlarged ? 20 : 16,
+              spacing: 2,
+              color: AppColors.inkSoft,
+              content: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        TextField(
+          controller: controller,
+          enabled: !locked,
+          autofocus: false,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          textAlign: TextAlign.center,
+          style: serif(
+            enlarged ? 26 : 20,
+            spacing: 1,
+            content: true,
+            color: AppColors.ink,
+          ),
+          onSubmitted: (_) {
+            if (!locked) onSubmit();
+          },
+          decoration: InputDecoration(
+            hintText: '在这里输入听到的内容',
+            hintStyle: TextStyle(
+              fontSize: enlarged ? 18 : 15,
+              color: AppColors.inkFaint,
+            ),
+            filled: true,
+            fillColor: locked ? AppColors.line : AppColors.card,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: AppColors.lineStrong),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: AppColors.goldInk, width: 1.6),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: AppColors.line),
+            ),
+          ),
+        ),
+        if (!locked) ...<Widget>[
+          const SizedBox(height: 12),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => PrimaryButton(
+              label: '确认',
+              icon: Icons.check,
+              onPressed: value.text.trim().isEmpty ? null : onSubmit,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

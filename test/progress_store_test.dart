@@ -160,7 +160,7 @@ void main() {
   });
 
   group('云存档 JSON 序列化', () {
-    test('完整往返：所有 11 个字段都能原样还原', () async {
+    test('完整往返：所有字段都能原样还原', () async {
       final store = await ProgressStore.load(topicId: 'poetry');
       await store.recordSession(
         score: 88,
@@ -184,6 +184,7 @@ void main() {
       expect(snapshot['stage_cleared'], {'one': 1});
       expect(snapshot['stage_best_seconds'], {'one': 42});
       expect(snapshot['challenge_tier'], 'challenge');
+      expect(snapshot.containsKey('mastery_levels'), isTrue);
 
       final restored = await ProgressStore.load(topicId: 'pinyin');
       await restored.applySnapshot(snapshot);
@@ -228,6 +229,118 @@ void main() {
       expect(store.stageCleared, {'one': 2}, reason: '非整数字段被丢弃');
       expect(store.challengeTier, ChallengeTier.standard);
       expect(store.practiceScope, PracticeScope.recommended);
+    });
+  });
+
+  group('英语 0~3 级掌握度', () {
+    test('答对 +1（上限 3）、答错 -1（下限 0）', () async {
+      final store = await ProgressStore.load(topicId: 'english');
+      const id = '动物|猫|cat';
+      for (var i = 0; i < 3; i++) {
+        await store.recordSession(
+          score: 1,
+          answered: 1,
+          correct: 1,
+          wrongIds: const <String>[],
+          clearedIds: const <String>[id],
+        );
+      }
+      expect(store.masteryLevels[id], 3);
+      expect(store.masteredEntryIds, contains(id));
+
+      // 再答对不会超过 3。
+      await store.recordSession(
+        score: 1,
+        answered: 1,
+        correct: 1,
+        wrongIds: const <String>[],
+        clearedIds: const <String>[id],
+      );
+      expect(store.masteryLevels[id], 3);
+
+      // 答错降一级。
+      await store.recordSession(
+        score: 0,
+        answered: 1,
+        correct: 0,
+        wrongIds: const <String>[id],
+        clearedIds: const <String>[],
+      );
+      expect(store.masteryLevels[id], 2);
+      expect(store.masteredEntryIds, isNot(contains(id)));
+
+      // 连续答错不会低于 0。
+      for (var i = 0; i < 5; i++) {
+        await store.recordSession(
+          score: 0,
+          answered: 1,
+          correct: 0,
+          wrongIds: const <String>[id],
+          clearedIds: const <String>[],
+        );
+      }
+      expect(store.masteryLevels[id], 0);
+    });
+
+    test('只对英语与拼读科目记账，其它科目不写掌握度', () async {
+      final poetry = await ProgressStore.load(topicId: 'poetry');
+      await poetry.recordSession(
+        score: 1,
+        answered: 1,
+        correct: 1,
+        wrongIds: const <String>[],
+        clearedIds: const <String>['唐|李白|静夜思'],
+      );
+      expect(poetry.masteryLevels, isEmpty);
+
+      final phonics = await ProgressStore.load(topicId: 'phonics');
+      await phonics.recordSession(
+        score: 1,
+        answered: 1,
+        correct: 1,
+        wrongIds: const <String>[],
+        clearedIds: const <String>['第1阶|/s/|s'],
+      );
+      expect(phonics.masteryLevels['第1阶|/s/|s'], 1);
+    });
+
+    test('掌握度落盘可读回，云存档往返保留', () async {
+      final store = await ProgressStore.load(topicId: 'english');
+      const id = '动物|猫|cat';
+      for (var i = 0; i < 3; i++) {
+        await store.recordSession(
+          score: 1,
+          answered: 1,
+          correct: 1,
+          wrongIds: const <String>[],
+          clearedIds: const <String>[id],
+        );
+      }
+      final reloaded = await ProgressStore.load(topicId: 'english');
+      expect(reloaded.masteryLevels[id], 3);
+
+      final snapshot = store.toJson();
+      expect(snapshot['v'], ProgressStore.snapshotVersion);
+      expect(snapshot['mastery_levels'], <String, int>{id: 3});
+
+      final restored = await ProgressStore.load(topicId: 'pinyin');
+      await restored.applySnapshot(snapshot);
+      expect(restored.masteryLevels[id], 3);
+      expect(restored.masteredEntryIds, contains(id));
+    });
+
+    test('重置生涯同时清空掌握度', () async {
+      final store = await ProgressStore.load(topicId: 'english');
+      await store.recordSession(
+        score: 1,
+        answered: 1,
+        correct: 1,
+        wrongIds: const <String>[],
+        clearedIds: const <String>['动物|猫|cat'],
+      );
+      expect(store.masteryLevels, isNotEmpty);
+      await store.resetCareer();
+      expect(store.masteryLevels, isEmpty);
     });
   });
 

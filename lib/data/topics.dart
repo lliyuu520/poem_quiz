@@ -5,6 +5,7 @@ import 'chengyu.dart';
 import 'english.dart';
 import 'literature.dart';
 import 'math.dart';
+import 'phonics.dart';
 import 'pinyin.dart';
 import 'poems.dart';
 import 'topic.dart';
@@ -175,11 +176,13 @@ const Topic kEnglishTopic = Topic(
     QuestionKind.englishCase,
     QuestionKind.englishSpell,
     QuestionKind.englishSentence,
+    QuestionKind.englishDictation,
+    QuestionKind.englishNumber,
   },
   nameOf: _englishName,
   summaryOf: _englishSummary,
   tagline: '先听清，再认字',
-  intro: '字母与拼读、主题词、日常短句。点喇叭听标准读音，再选答案。',
+  intro: '字母与拼读、主题词、日常短句与短语、数字与时刻。点喇叭听标准读音，再选答案或打字。',
   seal: '英\nquiz',
   accent: AppColors.english,
   accentSoft: AppColors.englishSoft,
@@ -192,6 +195,39 @@ String _englishGroupOf(Poem p) => p.dynasty;
 String _englishMeta(Poem p) => p.author;
 String _englishName(Poem p) => p.title;
 String _englishSummary(Poem p) => '${p.title} · ${p.author}';
+
+/// 拼读科目：英语组下的独立子科目，按音素阶段分层（第1阶~第4阶）。
+///
+/// 与英语科目分开：拼读练的是「字母组合 → 音」的对应关系，不是词义与句子。
+/// 题库由 `tool/gen_english.py` 从同一份 `tool/english_bank.json` 生成。
+const Topic kPhonicsTopic = Topic(
+  id: 'phonics',
+  name: '拼读',
+  unit: '条',
+  groupLabel: '阶段',
+  group: 'english',
+  tabLabel: '拼读',
+  searchHint: '搜字母组合或例词',
+  entries: kPhonics,
+  groupOf: _phonicsGroupOf,
+  metaOf: _phonicsMeta,
+  kinds: <QuestionKind>{QuestionKind.phonicsSound, QuestionKind.phonicsBlend},
+  nameOf: _phonicsName,
+  summaryOf: _phonicsSummary,
+  tagline: '见词能读，听音能写',
+  intro: '听例词选字母组合、把字母组合拼成单词。从第1阶单字母到第4阶同音异拼，按学龄分档。',
+  seal: '拼\nquiz',
+  accent: AppColors.english,
+  accentSoft: AppColors.englishSoft,
+  summaryFromId: _englishSummaryFromId,
+  detailOf: _englishDetail,
+  marks: _englishMarks,
+);
+
+String _phonicsGroupOf(Poem p) => p.dynasty;
+String _phonicsMeta(Poem p) => '${p.title} ${p.author}';
+String _phonicsName(Poem p) => p.title;
+String _phonicsSummary(Poem p) => '${p.title} ${p.author}';
 
 /// 字母条目是「A · a」，词条是「cat · 猫」，句子是「I like apples. · 我喜欢苹果。」
 String _englishSummaryFromId(List<String> parts) =>
@@ -480,6 +516,7 @@ final List<Topic> kTopics = <Topic>[
   kWordsTopic,
   kMathTopic,
   kEnglishTopic,
+  kPhonicsTopic,
   kSudokuTopic,
 ];
 

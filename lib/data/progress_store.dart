@@ -21,6 +21,7 @@ class ProgressStore extends ChangeNotifier {
   static const _kWrong = 'wrong_poems';
   static const _kMastered = 'career_mastered';
   static const _kPracticed = 'practiced_entries';
+  static const _kMastery = 'mastery_levels';
   static const _kStages = 'stage_cleared';
   static const _kStageBest = 'stage_best_seconds';
   static const _kScope = 'practice_scope';
@@ -49,6 +50,21 @@ class ProgressStore extends ChangeNotifier {
   /// 与 [masteredPoemIds] 不同：那个是「答对过」（生涯推进），这个是「见过」。
   /// 答错了也算练过，因为这一局确实练了它。
   final Set<String> practicedEntryIds = <String>{};
+
+  /// 英语/拼读条目的掌握度 0~3：答对 +1、答错 -1（1/2/3 级）。
+  /// 3 级为「已掌握」，出题时排到最后（只有没有未掌握可出时才出）。
+  ///
+  /// 只对英语与拼读两组科目记账（见 [_tracksMastery]）；其它科目没有分级掌握度。
+  final Map<String, int> masteryLevels = <String, int>{};
+
+  /// 已掌握（3 级）的条目 id，供出题引擎把这类条目排到队尾。
+  Set<String> get masteredEntryIds => <String>{
+        for (final e in masteryLevels.entries)
+          if (e.value >= 3) e.key,
+      };
+
+  /// 本科目是否记录 0~3 级掌握度（英语与拼读）。
+  bool get _tracksMastery => topicId == 'english' || topicId == 'phonics';
 
   /// 数独各难度档的完成局数，键是档位名（`one`~`five`）。
   ///
@@ -111,6 +127,18 @@ class ProgressStore extends ChangeNotifier {
       }
     }
 
+    final mastery = _prefs.getString(_key(_kMastery));
+    if (mastery != null) {
+      try {
+        final map = jsonDecode(mastery) as Map<String, dynamic>;
+        masteryLevels
+          ..clear()
+          ..addAll(map.map((k, v) => MapEntry(k, v is int ? v : 0)));
+      } on FormatException {
+        masteryLevels.clear();
+      }
+    }
+
     final stages = _prefs.getString(_key(_kStages));
     if (stages != null) {
       try {
@@ -140,7 +168,9 @@ class ProgressStore extends ChangeNotifier {
   }
 
   /// 云存档格式版本。结构变动时递增；读取时不严格校验，缺字段按默认值处理。
-  static const int snapshotVersion = 1;
+  ///
+  /// v2：新增 `mastery_levels`（英语/拼读 0~3 级掌握度）。
+  static const int snapshotVersion = 2;
 
   /// 导出整份存档，作为云同步 payload 的 JSON 源。
   ///
@@ -155,6 +185,7 @@ class ProgressStore extends ChangeNotifier {
         _kWrong: wrongPoemIds.toList(),
         _kMastered: masteredPoemIds.toList(),
         _kPracticed: practicedEntryIds.toList(),
+        _kMastery: Map<String, int>.from(masteryLevels),
         _kStages: Map<String, int>.from(stageCleared),
         _kStageBest: Map<String, int>.from(stageBestSeconds),
         _kScope: practiceScope.encode(),
@@ -180,6 +211,9 @@ class ProgressStore extends ChangeNotifier {
     practicedEntryIds
       ..clear()
       ..addAll(_asStringList(snapshot[_kPracticed]));
+    masteryLevels
+      ..clear()
+      ..addAll(_asIntMap(snapshot[_kMastery]));
     stageCleared
       ..clear()
       ..addAll(_asIntMap(snapshot[_kStages]));
@@ -202,6 +236,7 @@ class ProgressStore extends ChangeNotifier {
       _prefs.setString(_key(_kMastered), jsonEncode(masteredPoemIds.toList())),
       _prefs.setString(
           _key(_kPracticed), jsonEncode(practicedEntryIds.toList())),
+      _prefs.setString(_key(_kMastery), jsonEncode(masteryLevels)),
       _prefs.setString(_key(_kStages), jsonEncode(stageCleared)),
       _prefs.setString(_key(_kStageBest), jsonEncode(stageBestSeconds)),
       _prefs.setString(_key(_kScope), practiceScope.encode()),
@@ -276,6 +311,18 @@ class ProgressStore extends ChangeNotifier {
 
     practicedEntryIds.addAll(practicedIds);
 
+    // 英语/拼读：答对升一级（上限 3），答错降一级（下限 0）。
+    if (_tracksMastery) {
+      for (final id in clearedIds) {
+        final lv = (masteryLevels[id] ?? 0) + 1;
+        masteryLevels[id] = lv > 3 ? 3 : lv;
+      }
+      for (final id in wrongIds) {
+        final lv = (masteryLevels[id] ?? 0) - 1;
+        masteryLevels[id] = lv < 0 ? 0 : lv;
+      }
+    }
+
     // 新错题放最前；本轮答对的从错题本移除。
     final next = <String>[
       ...wrongIds,
@@ -295,6 +342,9 @@ class ProgressStore extends ChangeNotifier {
     await _prefs.setInt(_key(_kSessions), sessions);
     await _prefs.setString(_key(_kWrong), jsonEncode(wrongPoemIds));
     await _prefs.setString(_key(_kPracticed), jsonEncode(practicedEntryIds.toList()));
+    if (_tracksMastery) {
+      await _prefs.setString(_key(_kMastery), jsonEncode(masteryLevels));
+    }
     if (careerMode) {
       await _prefs.setString(_key(_kMastered), jsonEncode(masteredPoemIds.toList()));
     }
@@ -340,6 +390,11 @@ class ProgressStore extends ChangeNotifier {
   Future<void> resetCareer() async {
     masteredPoemIds.clear();
     await _prefs.setString(_key(_kMastered), jsonEncode(<String>[]));
+    // 英语/拼读的分级掌握度也是生涯推进的一部分，一并清掉。
+    if (_tracksMastery && masteryLevels.isNotEmpty) {
+      masteryLevels.clear();
+      await _prefs.setString(_key(_kMastery), jsonEncode(masteryLevels));
+    }
     notifyListeners();
   }
 

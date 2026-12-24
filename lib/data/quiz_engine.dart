@@ -61,6 +61,7 @@ class QuizEngine {
     List<String> preferPoemIds = const <String>[],
     Set<String> excludePoemIds = const <String>{},
     Set<String> practicedIds = const <String>{},
+    Set<String> masteredIds = const <String>{},
     int optionCount = 4,
     Map<int, double> gradeWeights = const <int, double>{},
     Map<QuestionKind, double> kindWeights = const <QuestionKind, double>{},
@@ -104,19 +105,30 @@ class QuizEngine {
     // 都仍按 gradeWeights 加权抽样。
     final fresh = <Poem>[];
     final seen = <Poem>[];
+    final mastered = <Poem>[];
     for (final p in available) {
       if (preferPoemIds.contains(p.id)) continue;
-      (practicedIds.contains(p.id) ? seen : fresh).add(p);
+      if (masteredIds.contains(p.id)) {
+        mastered.add(p);
+      } else {
+        (practicedIds.contains(p.id) ? seen : fresh).add(p);
+      }
     }
     final pendingFresh = <Poem>[...fresh];
     final pendingSeen = <Poem>[...seen];
+    final pendingMastered = <Poem>[...mastered];
 
     while (result.length < count &&
-        (pendingPreferred.isNotEmpty || pendingFresh.isNotEmpty || pendingSeen.isNotEmpty)) {
+        (pendingPreferred.isNotEmpty ||
+            pendingFresh.isNotEmpty ||
+            pendingSeen.isNotEmpty ||
+            pendingMastered.isNotEmpty)) {
       final Poem poem;
       if (pendingPreferred.isNotEmpty &&
           (result.length < 3 ||
-              (pendingFresh.isEmpty && pendingSeen.isEmpty) ||
+              (pendingFresh.isEmpty &&
+                  pendingSeen.isEmpty &&
+                  pendingMastered.isEmpty) ||
               _random.nextDouble() < 0.5)) {
         poem = pendingPreferred.removeAt(0);
       } else if (pendingFresh.isNotEmpty) {
@@ -125,12 +137,18 @@ class QuizEngine {
         if (picked == null) break;
         poem = picked;
         pendingFresh.remove(picked);
-      } else {
+      } else if (pendingSeen.isNotEmpty) {
         // 都练过了，回落到原来的加权抽样。
         final picked = _pickWeighted(pendingSeen, gradeWeights);
         if (picked == null) break;
         poem = picked;
         pendingSeen.remove(picked);
+      } else {
+        // 已掌握（3 级）排到最后：只有没有未掌握可出时才轮到它们。
+        final picked = _pickWeighted(pendingMastered, gradeWeights);
+        if (picked == null) break;
+        poem = picked;
+        pendingMastered.remove(picked);
       }
 
       if (usedPoems.contains(poem.id)) continue;
@@ -249,6 +267,14 @@ class QuizEngine {
         return _englishSpell(poem);
       case QuestionKind.englishSentence:
         return _englishSentence(poem, optionCount, bias);
+      case QuestionKind.englishDictation:
+        return _englishDictation(poem);
+      case QuestionKind.englishNumber:
+        return _englishNumber(poem, optionCount, bias);
+      case QuestionKind.phonicsSound:
+        return _phonicsSound(poem, optionCount, bias);
+      case QuestionKind.phonicsBlend:
+        return _phonicsBlend(poem, optionCount, bias);
     }
   }
 
@@ -1257,8 +1283,11 @@ class QuizEngine {
       count: need,
       // 必须排除单字母条目：字母也是纯小写英文，混进来就成了「听 cat 选 H」。
       excludePoem: (p) =>
-          p.id == entry.id || p.title == entry.title || _isEnglishLetter(p),
-      pool: (p) => <String>[p.title],
+          p.id == entry.id ||
+          p.title == entry.title ||
+          _isEnglishLetter(p) ||
+          !_isEnglishWord(p),
+      pool: (p) => _isEnglishWord(p) ? <String>[p.title] : const <String>[],
       bias: bias,
       preferGroup: (p) => p.dynasty == entry.dynasty,
       fillGroupFirst: true,
@@ -1289,8 +1318,11 @@ class QuizEngine {
       exclude: entry,
       count: need,
       excludePoem: (p) =>
-          p.id == entry.id || p.author == entry.author || _isEnglishLetter(p),
-      pool: (p) => <String>[p.author],
+          p.id == entry.id ||
+          p.author == entry.author ||
+          _isEnglishLetter(p) ||
+          !_isEnglishWord(p),
+      pool: (p) => _isEnglishWord(p) ? <String>[p.author] : const <String>[],
       bias: bias,
       preferGroup: (p) => p.dynasty == entry.dynasty,
     );
@@ -1419,17 +1451,208 @@ class QuizEngine {
     );
   }
 
+  /// 听音打字：播放单词/句子音频，键盘输入听到的内容；判定走容错纯函数
+  /// （见 `english_answer.dart`），提示给首字母 + 下划线。
+  Question? _englishDictation(Poem entry) {
+    final word = _isEnglishWord(entry);
+    final sentence = _isEnglishSentence(entry);
+    if (!word && !sentence) return null;
+    return Question(
+      kind: QuestionKind.englishDictation,
+      poem: entry,
+      prompt: word ? '听一听，把单词写下来' : '听一听，把句子写下来',
+      focus: '',
+      key: '${entry.id}|enDictation',
+      typedAnswer: entry.title,
+      hint: _dictationHint(entry.title),
+    );
+  }
+
+  static String _dictationHint(String text) {
+    final words = text
+        .replaceAll(RegExp(r"[^A-Za-z ]+"), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    return words
+        .map((w) => w.length <= 1
+            ? w
+            : '${w[0]}${List<String>.filled(w.length - 1, '_').map((_) => ' _').join()}')
+        .join('   ');
+  }
+
+  /// 数字/时刻互转：数字 → 英文说法，或英文说法 → 数字/时刻。
+  Question? _englishNumber(Poem entry, int optionCount, _Bias bias) {
+    if (!_isEnglishNumber(entry)) return null;
+    final need = optionCount - 1;
+    final digitsToEnglish = _random.nextBool();
+    final answer = digitsToEnglish ? entry.title : entry.author;
+    String valueOf(Poem p) => digitsToEnglish ? p.title : p.author;
+
+    final candidates = poems
+        .where((p) => p.id != entry.id && _isEnglishNumber(p))
+        .toList();
+    if (!digitsToEnglish) {
+      // 数字选项按数值/时刻接近程度排，干扰项更像真的（20 的邻居 12/30 比 1000 更有迷惑性）。
+      final target = _numberValue(entry.author);
+      if (target != null) {
+        int dist(Poem p) => ((_numberValue(p.author) ?? target) - target).abs();
+        candidates.sort((a, b) => dist(a).compareTo(dist(b)));
+      }
+    } else {
+      candidates.shuffle(_random);
+    }
+
+    final distractors = <String>[];
+    final seen = <String>{answer};
+    for (final p in candidates) {
+      final v = valueOf(p);
+      if (seen.add(v)) distractors.add(v);
+      if (distractors.length >= need) break;
+    }
+    if (distractors.length < need) return null;
+
+    final options = <String>[answer, ...distractors]..shuffle(_random);
+    return Question(
+      kind: QuestionKind.englishNumber,
+      poem: entry,
+      prompt: digitsToEnglish ? '这个数字用英语怎么说？' : '这个英文表示什么数字或时间？',
+      focus: digitsToEnglish ? entry.author : entry.title,
+      key: '${entry.id}|enNumber|${digitsToEnglish ? 'd2e' : 'e2d'}',
+      options: options,
+      answerIndex: options.indexOf(answer),
+    );
+  }
+
+  static int? _numberValue(String digits) {
+    if (digits.contains(':')) {
+      final parts = digits.split(':');
+      if (parts.length != 2) return null;
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h == null || m == null) return null;
+      return h * 60 + m;
+    }
+    return int.tryParse(digits);
+  }
+
+  /// 听音辨字母组合：播放例词，选出它含的目标字母组合。
+  /// 干扰项不能在该词里出现，否则那个组合也说得通。
+  Question? _phonicsSound(Poem entry, int optionCount, _Bias bias) {
+    if (!_isPhonicsEntry(entry)) return null;
+    final need = optionCount - 1;
+    final word = entry.lines.first.toLowerCase();
+    final answer = entry.title;
+
+    final distractors = <String>[];
+    final seen = <String>{answer};
+    final others = poems
+        .where((p) => p.id != entry.id && _isPhonicsEntry(p))
+        .toList()
+      ..shuffle(_random);
+    for (final p in others) {
+      final g = p.title;
+      if (!seen.add(g)) continue;
+      if (word.contains(g.toLowerCase())) continue;
+      distractors.add(g);
+      if (distractors.length >= need) break;
+    }
+    if (distractors.length < need) return null;
+
+    final options = <String>[answer, ...distractors]..shuffle(_random);
+    return Question(
+      kind: QuestionKind.phonicsSound,
+      poem: entry,
+      prompt: '听一听，选出发这个音的字母组合',
+      focus: '',
+      key: '${entry.id}|phSound',
+      options: options,
+      answerIndex: options.indexOf(answer),
+      note: '${entry.title} ${entry.author} · ${entry.lines.first} ${entry.lines[1]}',
+    );
+  }
+
+  /// 拼读合成：把例词按字母组合切块（如 `sh · i · p`），选出正确的整词。
+  Question? _phonicsBlend(Poem entry, int optionCount, _Bias bias) {
+    if (!_isPhonicsEntry(entry)) return null;
+    final need = optionCount - 1;
+    final word = entry.lines.first;
+    // 例词与字母组合完全相同（如 ear）时切块就等于答案，出不了题。
+    if (word.toLowerCase() == entry.title.toLowerCase()) return null;
+    final answer = word;
+    final focus = _blendChunks(word, entry.title);
+
+    final others = poems
+        .where((p) => p.id != entry.id && _isPhonicsEntry(p))
+        .toList()
+      ..sort((a, b) => (a.lines.first.length - word.length)
+          .abs()
+          .compareTo((b.lines.first.length - word.length).abs()));
+    final window = others.take(need * 4).toList()..shuffle(_random);
+
+    final distractors = <String>[];
+    final seen = <String>{answer.toLowerCase()};
+    for (final p in window) {
+      final w = p.lines.first;
+      if (seen.add(w.toLowerCase())) distractors.add(w);
+      if (distractors.length >= need) break;
+    }
+    if (distractors.length < need) return null;
+
+    final options = <String>[answer, ...distractors]..shuffle(_random);
+    return Question(
+      kind: QuestionKind.phonicsBlend,
+      poem: entry,
+      prompt: '拼一拼，选出正确的单词',
+      focus: focus,
+      key: '${entry.id}|phBlend',
+      options: options,
+      answerIndex: options.indexOf(answer),
+      note: '${entry.title} ${entry.author} · ${entry.lines.first} ${entry.lines[1]}',
+    );
+  }
+
+  static String _blendChunks(String word, String grapheme) {
+    final lowerWord = word.toLowerCase();
+    final lowerG = grapheme.toLowerCase();
+    final chunks = <String>[];
+    var i = 0;
+    var matched = false;
+    while (i < lowerWord.length) {
+      if (!matched && lowerWord.startsWith(lowerG, i)) {
+        chunks.add(word.substring(i, i + lowerG.length));
+        i += lowerG.length;
+        matched = true;
+      } else {
+        chunks.add(word.substring(i, i + 1));
+        i += 1;
+      }
+    }
+    return chunks.join(' · ');
+  }
+
   /// 英语字母条目：`author` 是单个小写字母。
   static bool _isEnglishLetter(Poem p) =>
       p.author.length == 1 && RegExp(r'^[a-z]$').hasMatch(p.author);
 
   /// 英语单词条目：`title` 是纯小写英文词（不是句子）。
   static bool _isEnglishWord(Poem p) =>
-      RegExp(r'^[a-z]+$').hasMatch(p.title) && p.author.isNotEmpty;
+      RegExp(r'^[a-z]+$').hasMatch(p.title) &&
+      p.author.isNotEmpty &&
+      !_isEnglishNumber(p);
 
-  /// 英语句子条目：`title` 含空格或标点，是一整句。
+  /// 英语句子条目：`title` 含空格或标点，是一整句（含常用短语）。
   static bool _isEnglishSentence(Poem p) =>
       p.title.contains(' ') && RegExp(r'^[A-Za-z].*[.?!]$').hasMatch(p.title);
+
+  /// 数字/时刻条目：`dynasty` 是数字或时刻分组，`author` 是数字/时刻串。
+  static bool _isEnglishNumber(Poem p) =>
+      (p.dynasty == '数字' || p.dynasty == '时刻') &&
+      RegExp(r'^[0-9:]+$').hasMatch(p.author);
+
+  /// 拼读条目：`dynasty` 是阶段（第1阶~第4阶）。
+  static bool _isPhonicsEntry(Poem p) =>
+      RegExp(r'^第[1-4]阶$').hasMatch(p.dynasty) && p.lines.length >= 2;
 
   /// 从其他诗里收集干扰项。
   ///

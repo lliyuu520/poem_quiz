@@ -175,7 +175,10 @@ class SpeechAudio {
   }
 
   /// 播放一条音频。每一步都有超时，避免设备上不回调时按钮一直转圈。
-  Future<bool> play(String key) async {
+  ///
+  /// [rate] 是播放速度（1.0 常速、0.7 慢速）。每次都显式设置——慢速播完后
+  /// 必须复位回 1.0，否则下一条常速音频会沿用上一次的速度。
+  Future<bool> play(String key, {double rate = 1.0}) async {
     final file = await fetch(key);
     if (file == null) return false;
 
@@ -188,6 +191,9 @@ class SpeechAudio {
       await _player
           .setSource(DeviceFileSource(file.path))
           .timeout(const Duration(seconds: 6), onTimeout: () {});
+      await _player
+          .setPlaybackRate(rate)
+          .timeout(const Duration(seconds: 4), onTimeout: () {});
       await _player.resume().timeout(
         const Duration(seconds: 6),
         onTimeout: () {},

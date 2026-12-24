@@ -483,6 +483,11 @@ Map<QuestionKind, double> kindWeightsFor(ChallengeTier tier) {
         QuestionKind.englishCase: 2.2,
         QuestionKind.englishSpell: 0.6,
         QuestionKind.englishSentence: 0.8,
+        // 听音打字要主动拼写，轻松档少出；数字互转是认读，拼读听音为主。
+        QuestionKind.englishDictation: 0.6,
+        QuestionKind.englishNumber: 1.6,
+        QuestionKind.phonicsSound: 2.0,
+        QuestionKind.phonicsBlend: 0.8,
       };
     case ChallengeTier.challenge:
       return const <QuestionKind, double>{
@@ -516,6 +521,10 @@ Map<QuestionKind, double> kindWeightsFor(ChallengeTier tier) {
         QuestionKind.englishCase: 0.8,
         QuestionKind.englishSpell: 2.2,
         QuestionKind.englishSentence: 2.2,
+        QuestionKind.englishDictation: 2.2,
+        QuestionKind.englishNumber: 1.4,
+        QuestionKind.phonicsSound: 0.8,
+        QuestionKind.phonicsBlend: 2.2,
       };
   }
 }

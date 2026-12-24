@@ -123,7 +123,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["letter", "word", "sentence"], default=None)
+    ap.add_argument("--only", choices=["letter", "word", "sentence", "phonics"], default=None)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--model", default="small.en")
     args = ap.parse_args()
@@ -139,6 +139,8 @@ def main() -> int:
     text_overrides: dict[str, str] = {
         "letterword_egg": "The egg.",
         "word_egg": "The egg.",
+        "phonics_egg": "The egg.",
+        "phonics_ox": "An ox.",
     }
 
     def expected_text(key: str, base: str) -> str:
@@ -166,6 +168,10 @@ def main() -> int:
     if args.only in (None, "sentence"):
         for i, item in enumerate(bank["sentences"]):
             expectations.append((f"sentence_{i:02d}", item["en"], "word"))
+    if args.only in (None, "phonics"):
+        for item in bank.get("phonics", []):
+            key = f"phonics_{item['word']}"
+            expectations.append((key, expected_text(key, item["word"]), "word"))
 
     print(f"加载模型 {args.model} …")
     model = WhisperModel(args.model, device="cpu", compute_type="int8")

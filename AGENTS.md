@@ -37,20 +37,22 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 | `lib/data/typo.dart` | 错别字/形近字题库 `kTypo`：47 条，年级 4-9，一型题型 `typoCorrect`（**由 `tool/gen_typo.py` 生成，不要手改**）；`author` 存本条错写（`|` 连接）作真陷阱，其余干扰项取别的正确词 |
 | `lib/data/wenyan.dart` | 文言实词题库 `kWenyan`：40 条，年级 7-9，一型题型 `wenyanMeaning`（**由 `tool/gen_wenyan.py` 生成，不要手改**）；例句锚定一词多义，〈〉标目标词 |
 | `lib/data/words.dart` | 词语题库 `kWords`：82 词条 / 286 关系对，年级 1-6，两型题型（`synonymOf` / `antonymOf`，**由 `tool/gen_words.py` 从 `tool/word_bank.json` 生成，不要手改**）；文件末尾的关系闭包 map 只用于干扰项排除 |
-| `lib/data/english.dart` | 英语题库 `kEnglish`：135 条（字母 26 / 主题词 62 / 短句 47），年级 1-3（**由 `tool/gen_english.py` 生成，不要手改**） |
-| `lib/data/english_audio.dart` | 英语音频键与缓存入口；共用 `speech_audio.dart` 的下载与播放 |
+| `lib/data/english.dart` | 英语题库 `kEnglish`：204 条（字母 26 / 主题词 62 / 短句与短语 77 / 数字与时刻 39），年级 1-3（**由 `tool/gen_english.py` 生成，不要手改**） |
+| `lib/data/phonics.dart` | 拼读题库 `kPhonics`：74 条（第1阶~第4阶字母组合 + 例词），年级 1-3（**由 `tool/gen_english.py` 从同一份 bank 生成，不要手改**） |
+| `lib/data/english_answer.dart` | 听音打字的容错判定纯函数（归一 / 同义词 / 冠词 / 数字等价 / 子串比 / Levenshtein） |
+| `lib/data/english_audio.dart` | 英语音频键与缓存入口；共用 `speech_audio.dart` 的下载与播放（含 0.7x 慢速） |
 | `lib/data/pinyin_audio.dart` | 拼音点读音频键：按字词 UTF-16 编码生成稳定文件名 |
 | `lib/data/speech_audio.dart` | 英语 / 拼音音频共用播放与缓存：**音频不在 APK 里**，按条目从 OSS 懒下载到本地 |
 | `lib/data/poems.dart` | 诗词题库 `kPoems`：113 首，唐 67 / 宋 34 / 其余零散；末尾 `kPoemThemes`（猜诗主题）与 `kPoemScenes`（场景选句场合）是两份标注表 |
 | `lib/data/grade.dart` | 学龄档位 + `gradeForBirth()` 推算 + **题池加权** `cumulativeWeights()` / `rangeWeights()` / `fullCurriculumWeights()`；`ReviewMode`（off / standard 1/3 / reinforced 1/2） |
 | `lib/data/profile.dart` | 全局个人档案 `UserProfile`：出生年月存裸键（不带科目前缀），学龄由它推算 |
-| `lib/data/quiz_engine.dart` | 出题：28 类题型 + 干扰项选取 + 填空挖空；`poems` 为必填参数 |
+| `lib/data/quiz_engine.dart` | 出题：32 类题型 + 干扰项选取 + 填空挖空；`poems` 为必填参数 |
 | `lib/data/sudoku.dart` | 数独：五档难度（一星~五星，逐级解锁）+ 固定终盘合法置换 + 挖空（每挖一格校验唯一解）；支持 4×4 与 9×9 |
 | `lib/data/quiz_session.dart` | 一局状态：进度、计分 |
 | `lib/data/progress_store.dart` | 存档：SharedPreferences + JSON 字符串，**按科目分键** `<topicId>_<字段>`；`practicedEntryIds`（已练覆盖度，含答错）与 `masteredPoemIds`（答对过）是两回事 |
 | `lib/data/update_service.dart` | 检查更新：单一来源 OSS CDN（`manifestUrl`） |
 | `lib/data/account_service.dart` | 账号与云存档唯一的 HTTP + 凭据入口：token 存取、Bearer 鉴权、`If-Match` 版本号、401 自动登出、429 友好提示；用 `ApiTransport` 窄接口发包便于测试注入 |
-| `lib/models/` | `Poem` / `Question` 数据结构；`QuestionKind` 28 类题型（诗词 6 / 拼音 2 / 数学 5 / 成语 4 / 文学常识 1 / 歇后语 1 / 错别字 1 / 文言 1 / 词语 2 / 英语 5） |
+| `lib/models/` | `Poem` / `Question` 数据结构；`QuestionKind` 32 类题型（诗词 6 / 拼音 2 / 数学 5 / 成语 4 / 文学常识 1 / 歇后语 1 / 错别字 1 / 文言 1 / 词语 2 / 英语 7 / 拼读 2） |
 | `lib/pages/` | 首页 / 答题 / 结算 / 学习 / 错题本 / 设置 / 数独 / 登录 / 云同步，页面内私有 Widget 就地定义 |
 | `lib/widgets/adaptive.dart` | 断点（600/840）+ `ContentFrame` 限宽容器，平板适配的唯一入口 |
 | `lib/widgets/english_art.dart` | 英语内置矢量插图（`EnglishArt`），不引外部图片资源 |
@@ -124,6 +126,14 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - **`SpeakButton` 用 `GestureDetector` 而不是只靠 `InkWell`**：它会被放进不在 Material 上下文里的父级（填空题干、列表项），InkWell 会静默失效。
 - **`AudioPlayer` 的每个调用都加超时**：`setReleaseMode` / `setSource` / `resume` 在设备上可能不回调，`await` 会挂住。用 `setSource` + `resume` 而不是 `play(DeviceFileSource)`，每步单独超时。
 - **诊断靠落文件，不靠 logcat**：release 与 debug 包的 `debugPrint` 都不进 logcat。`EnglishAudio.trace()` 写到 `files/en_audio_trace.log`，用 `adb shell run-as com.lyu.poem_quiz cat files/en_audio_trace.log` 读。
+- **新增题型与内容（2026-12-24，basic-english 缺口补齐）**：
+  - 常用短语追加在 `bank["sentences"]` 末尾（复用 `englishSentence` 与 `sentence_XX` 音频键）；数字与时刻在 `bank["numbers"]`（`title`=英文说法、`author`=数字/时刻串、`dynasty`=`数字`/`时刻`），出 `englishNumber`（数字 ↔ 英文互转，干扰项按数值/时刻接近程度取）。
+  - 拼读是英语组下的独立子科目 `kPhonicsTopic`（id `phonics`，`tabLabel: '拼读'`），英语组因此有两个子科目、首页出现二级 tab；题型 `phonicsSound`（听例词选字母组合，干扰项不得出现在例词里）与 `phonicsBlend`（把例词按字母组合切块如 `sh · i · p` 选整词；例词与组合相同的条目不参与）。音频键 `phonics_{例词}`，生成器已加入 `audio_jobs` 与 `verify_english_audio.py`。
+  - 听音打字 `englishDictation`：`Question.focus` 为空，`typedAnswer` 是标准答案、`hint` 是首字母 + 下划线；判定走 `english_answer.dart` 的 `matchesEnglishAnswer`（归一 / 同义词 / 冠词容忍 / 数字等价 / 子串比 ≥0.6 / 长度 ≥5 才启用 Levenshtein 容错）。打字题不是 `isBlank`，答题页走 `_TypingAnswerArea`。
+  - 守卫：`_isEnglishWord` / `_isEnglishSentence` 必须排除数字条目（数字 `title` 首字母大写、`dynasty` 是 `数字`/`时刻`），`_englishMeaning` / `_englishListen` 的干扰项池只从单词条目取。
+  - 掌握度：`ProgressStore.masteryLevels`（仅 `english` / `phonics` 科目记账）答对 +1 上限 3、答错 -1 下限 0；3 级进 `masteredEntryIds`，`QuizEngine.generate(masteredIds:)` 把它排在 fresh/seen 之后（只有没有未掌握可出时才轮到）；`resetCareer` 一并清空。
+  - 慢速：`SpeechAudio.play(key, rate: 0.7)`，`SpeakButton.rate` 控制；每次播放都显式 `setPlaybackRate` 复位。听音题干与学习/错题本词条的喇叭旁都有「慢速」按钮。
+  - 新增音频（30 条短语句子 + 74 条拼读例词）尚未生成：需用 `python -I tool/gen_english.py --audio`（API Key 走 stdin）生成并 ASR 校验后上传 OSS `shi-private/en/v2/`。
 - **模拟器验证要临时改 ABI**：`android/app/build.gradle.kts` 的 `abiFilters` 只有 `arm64-v8a`，`gradle.properties` 的 `disable-abi-filtering=true` 会覆盖它。在 x86_64 模拟器上验证要先临时改成 `listOf("arm64-v8a", "x86_64")` 且把 `disable-abi-filtering` 设为 false，验完**必须改回来**（否则 release 包会变 48MB）。
 
 ## 启动前状态
@@ -140,7 +150,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 
 - **`AccountService` 是唯一的 HTTP + 凭据入口**：UI 不直接拼请求。token 裸键 `account_token`/`account_username`/`account_expires_at`；每科云端版本 `cloud_version_<topicId>`。用 `ApiTransport` 窄接口发包，测试注入假 transport，**不要 mock `dart:io HttpClient`**（那套类继承极难 fake）。JSON API 不像音频下载踩 SNI/IPv6 坑，用标准 `HttpClient` 即可，音频下载的 `_httpsGet` 那套不要动。
 - **同步全手动**：没有自动同步、没有后台轮询，所有网络请求由按钮触发；未登录时与纯离线时行为完全一致。
-- **`ProgressStore.toJson()` / `applySnapshot()` 是存档格式边界**：11 个字段完整往返，`snapshotVersion` 标记格式。新增存档字段要同时改这两个方法与序列化测试。`applySnapshot` 逐字段校验、脏数据回落默认值，不让一份坏 payload 毁掉整份本地存档。
+- **`ProgressStore.toJson()` / `applySnapshot()` 是存档格式边界**：12 个字段完整往返，`snapshotVersion` 标记格式（当前 v2，新增 `mastery_levels`）。新增存档字段要同时改这两个方法与序列化测试。`applySnapshot` 逐字段校验、脏数据回落默认值，不让一份坏 payload 毁掉整份本地存档。
 - **409 冲突绝不静默覆盖**：弹窗让用户选「用云端 / 保留本地 / 取消」，用云端前还要确认本地非空时会被替换。上传的 `If-Match` 用本地记下的云端版本（无存档用 0），成功后写回新版本。401 自动清会话并跳登录；429（登录/注册限流）给友好文案。
 
 ## 数据与算法约束（改代码前必读）
