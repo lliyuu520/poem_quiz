@@ -298,6 +298,9 @@ def audio_jobs(bank: dict) -> list[tuple[str, str]]:
         jobs.append((f"sent_{item['w']}", text_for(f"sent_{item['w']}", item["sentence"])))
     for i, item in enumerate(bank["sentences"]):
         jobs.append((f"sentence_{i:02d}", text_for(f"sentence_{i:02d}", item["en"])))
+    for item in bank.get("numbers", []):
+        name = "number_{}".format(item["digits"].replace(":", "_"))
+        jobs.append((name, text_for(name, item["en"])))
     for item in bank.get("phonics", []):
         name = f"phonics_{item['word']}"
         jobs.append((name, text_for(name, item["word"].capitalize() + ".")))

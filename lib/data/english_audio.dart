@@ -20,6 +20,8 @@ class EnglishAudioKeys {
   static String word(String word) => 'word_$word';
   static String wordSentence(String word) => 'sent_$word';
   static String phonicsWord(String word) => 'phonics_$word';
+  /// 数字与时刻音频键：`1:00` → `number_1_00`（与生成脚本一致）。
+  static String number(String digits) => 'number_${digits.replaceAll(':', '_')}';
   static String sentence(int index) =>
       'sentence_${index.toString().padLeft(2, '0')}';
 

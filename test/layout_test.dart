@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:poem_quiz/data/english.dart';
 import 'package:poem_quiz/data/grade.dart';
 import 'package:poem_quiz/data/math.dart';
 import 'package:poem_quiz/data/profile.dart';
@@ -19,6 +20,7 @@ import 'package:poem_quiz/theme/app_theme.dart';
 import 'package:poem_quiz/widgets/adaptive.dart';
 import 'package:poem_quiz/widgets/common.dart';
 import 'package:poem_quiz/widgets/english_art.dart';
+import 'package:poem_quiz/widgets/speech.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'plan_helpers.dart';
@@ -596,12 +598,57 @@ void main() {
       );
       expect(find.textContaining('a _ _ _ _'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
+      // 听音题干旁有慢速按钮。
+      expect(find.text('慢速'), findsOneWidget);
       // 少一个字母也算对（容错判定）。
       await tester.enterText(find.byType(TextField), 'aple');
       await tester.pump();
       await tester.tap(find.text('确认'));
       await tester.pumpAndSettle();
       expect(find.text('答对了'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('数字互转：数字题干不挂喇叭，英文题干挂喇叭', (tester) async {
+      final entry = kEnglishNumbers.firstWhere((p) => p.author == '20');
+      Future<void> pump(Question q) => pumpAt(
+            tester,
+            phone,
+            () => Scaffold(
+              body: EnglishPrompt(
+                question: q,
+                topic: kEnglishTopic,
+                verdict: null,
+              ),
+            ),
+          );
+
+      await pump(
+        Question(
+          kind: QuestionKind.englishNumber,
+          poem: entry,
+          prompt: '这个数字用英语怎么说？（1 个词）',
+          focus: entry.author,
+          key: 'd2e',
+          options: const <String>['Twenty', 'Twelve'],
+          answerIndex: 0,
+        ),
+      );
+      expect(find.byType(SpeakButton), findsNothing,
+          reason: '数字题干旁播英文就等于念出答案');
+
+      await pump(
+        Question(
+          kind: QuestionKind.englishNumber,
+          poem: entry,
+          prompt: '这个英文表示什么数字或时间？（2 位数）',
+          focus: entry.title,
+          key: 'e2d',
+          options: const <String>['20', '12'],
+          answerIndex: 0,
+        ),
+      );
+      expect(find.byType(SpeakButton), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

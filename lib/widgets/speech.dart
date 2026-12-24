@@ -5,6 +5,7 @@ import '../data/english_audio.dart';
 import '../data/phonics.dart';
 import '../data/speech_audio.dart';
 import '../data/topic.dart';
+import '../models/poem.dart';
 import '../models/question.dart';
 import '../theme/app_theme.dart';
 
@@ -12,6 +13,9 @@ import '../theme/app_theme.dart';
 ///
 /// 单独成文件是因为它引入 `audioplayers` 与网络下载，而其它科目完全用不到；
 /// 放在 `quiz_page.dart` 里会让诗词科目的构建路径也拖上这套依赖。
+
+/// 慢速播放倍率：听音题干与学习/错题本词条的「慢速」按钮共用。
+const double kSlowPlaybackRate = 0.7;
 
 /// 喇叭按钮：点一下播放，播放中显示波纹。
 ///
@@ -169,7 +173,7 @@ class EnglishPrompt extends StatelessWidget {
               SpeakButton(
                 audioKey: key,
                 size: enlarged ? 64 : 52,
-                rate: 0.7,
+                rate: kSlowPlaybackRate,
                 label: '慢速',
               ),
             ],
@@ -216,11 +220,19 @@ class EnglishPrompt extends StatelessWidget {
         // 句子条目的 id 里没有下标，用文本反查。
         return _sentenceKeyOf(entry.title);
       case QuestionKind.englishDictation:
-        // 听音打字：单词播单词音频，句子/短语播句子音频。
-        if (_sentenceKeyOf(entry.title) != null) {
-          return _sentenceKeyOf(entry.title);
+        // 听音打字：时间短语与数字播数字音频，句子/短语播句子音频，其余播单词。
+        if (_isNumberEntry(entry)) {
+          return EnglishAudioKeys.number(entry.author);
         }
+        final sentenceKey = _sentenceKeyOf(entry.title);
+        if (sentenceKey != null) return sentenceKey;
         return EnglishAudioKeys.word(entry.title);
+      case QuestionKind.englishNumber:
+        // 只有「英文题干 → 选数字」方向挂喇叭（播的是题干本身）；
+        // 「数字题干 → 选英文」方向播英文就等于把答案念出来，不能挂。
+        return q.focus == entry.title
+            ? EnglishAudioKeys.number(entry.author)
+            : null;
       case QuestionKind.phonicsSound:
         // 听音辨字母组合：播例词音频。
         return entry.lines.isEmpty
@@ -230,6 +242,10 @@ class EnglishPrompt extends StatelessWidget {
         return null;
     }
   }
+
+  static bool _isNumberEntry(Poem entry) =>
+      (entry.dynasty == '数字' || entry.dynasty == '时刻') &&
+      RegExp(r'^[0-9:]+$').hasMatch(entry.author);
 
   /// 句子文本 → 音频键。句子条目在题库里的顺序决定下标，见 `kEnglishSentences`。
   static String? _sentenceKeyOf(String text) {
@@ -244,39 +260,65 @@ class EnglishPrompt extends StatelessWidget {
 /// 与答题页分开是因为列表里的按钮更小，且要按条目类型选音频键
 /// （字母读字母名，词读词，句子读整句）。
 class EntrySpeakButton extends StatelessWidget {
-  const EntrySpeakButton({super.key, required this.title, required this.group});
+  const EntrySpeakButton({
+    super.key,
+    required this.title,
+    required this.group,
+    this.detail,
+  });
 
   /// 条目名（大写字母 / 英文词 / 整句）。
   final String title;
 
-  /// 条目分组，用来区分字母与其它。
+  /// 条目分组，用来区分字母、拼读、数字与其它。
   final String group;
+
+  /// 展开正文（用于拼读同形条目如 `oo` 区分例词，可空）。
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
-    final key = audioKeyForEntry(title, group);
+    final key = audioKeyForEntry(title, group, detail: detail);
     if (key == null) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SpeakButton(audioKey: key, size: 40),
+        SpeakButton(audioKey: key, size: 48),
         const SizedBox(width: 4),
-        SpeakButton(audioKey: key, size: 40, rate: 0.7, label: '慢速'),
+        SpeakButton(
+          audioKey: key,
+          size: 48,
+          rate: kSlowPlaybackRate,
+          label: '慢速',
+        ),
       ],
     );
   }
 
   /// 条目 → 音频键。找不到对应音频时返回 null（按钮不显示）。
-  static String? audioKeyForEntry(String title, String group) {
+  static String? audioKeyForEntry(String title, String group, {String? detail}) {
     if (group == '元音字母' || group == '辅音字母') {
       return EnglishAudioKeys.letter(title);
     }
     // 拼读条目：按「阶段 + 字母组合」找到例词音频。
     if (RegExp(r'^第[1-4]阶$').hasMatch(group)) {
-      for (final p in kPhonics) {
-        if (p.dynasty == group && p.title == title && p.lines.isNotEmpty) {
-          return EnglishAudioKeys.phonicsWord(p.lines.first);
+      final matches = kPhonics
+          .where((p) => p.dynasty == group && p.title == title && p.lines.isNotEmpty)
+          .toList();
+      if (matches.isEmpty) return null;
+      // 同形条目（如 oo /ʊ/ 与 oo /uː/）按例词在正文里出现来区分；
+      // 区分不了就不播，避免播错另一个词的音频。
+      final p = matches.length == 1
+          ? matches.first
+          : matches.where((m) => detail != null && detail.contains(m.lines.first)).firstOrNull;
+      return p == null ? null : EnglishAudioKeys.phonicsWord(p.lines.first);
+    }
+    // 数字与时刻条目：按数字形式取音频键。
+    if (group == '数字' || group == '时刻') {
+      for (final p in kEnglishNumbers) {
+        if (p.dynasty == group && p.title == title) {
+          return EnglishAudioKeys.number(p.author);
         }
       }
       return null;

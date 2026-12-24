@@ -132,7 +132,9 @@ String _canonical(String input, {bool ignoreArticles = true}) {
   return tokens.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
-/// 比较用户输入与目标答案是否算对。目标可用 `/` 分隔多个可接受答案。
+/// 比较用户输入与目标答案是否算对。目标可用 `/` 分隔多个可接受答案；
+/// 括号是注释或备选写法（`Hello (informal)`、`mom (mum)`），
+/// 整段去掉与括号内单独拿出都算可接受答案。
 bool matchesEnglishAnswer({
   required String input,
   required String target,
@@ -142,9 +144,28 @@ bool matchesEnglishAnswer({
   for (final alt in target.split('/')) {
     final one = alt.trim();
     if (one.isEmpty) continue;
-    if (_matchesOne(input, one, ignoreArticles: ignoreArticles)) return true;
+    for (final candidate in _expandParentheticals(one)) {
+      if (_matchesOne(input, candidate, ignoreArticles: ignoreArticles)) {
+        return true;
+      }
+    }
   }
   return false;
+}
+
+/// 括号展开：原文、去掉括号段后的文本、以及每个括号内的内容。
+List<String> _expandParentheticals(String text) {
+  final group = RegExp(r'\(([^)]*)\)');
+  final inner = <String>[
+    for (final m in group.allMatches(text))
+      if ((m[1] ?? '').trim().isNotEmpty) m[1]!.trim(),
+  ];
+  final stripped = text.replaceAll(group, ' ').trim();
+  return <String>[
+    text,
+    if (stripped.isNotEmpty && stripped != text) stripped,
+    ...inner,
+  ];
 }
 
 bool _matchesOne(
@@ -157,20 +178,23 @@ bool _matchesOne(
   if (a.isEmpty || b.isEmpty) return false;
   if (a == b) return true;
 
-  // 数字等价（折叠后只剩数字）。
-  final numeric = RegExp(r'^\d+$');
-  if (numeric.hasMatch(a) && numeric.hasMatch(b) && a == b) return true;
-
-  // 子串包含：长短比 ≥ 0.6。
-  final shorter = a.length <= b.length ? a : b;
-  final longer = a.length <= b.length ? b : a;
-  if (longer.contains(shorter) &&
-      shorter.length / longer.length >= 0.6) {
-    return true;
+  // 子串包含只用于句子/短语（目标含空格）：'at' 判对 'cat'、'cats' 判对 'cat'
+  // 都是错的；单词的笔误交给下面的 Levenshtein。
+  if (b.contains(' ')) {
+    final shorter = a.length <= b.length ? a : b;
+    final longer = a.length <= b.length ? b : a;
+    if (longer.contains(shorter) &&
+        shorter.length / longer.length >= 0.6) {
+      return true;
+    }
   }
 
   // Levenshtein 容错：目标长度 ≥ 5 才放宽。
   if (b.length < 5) return false;
+  // 数字不同的句子不算近拼写（'I have 2 cats' ≠ 'I have 20 cats'）。
+  String digitsOf(String s) =>
+      RegExp(r'\d+').allMatches(s).map((m) => m[0]).join(',');
+  if (digitsOf(a) != digitsOf(b)) return false;
   final allowance = (b.length - 1) ~/ 5 < 1 ? 1 : (b.length - 1) ~/ 5;
   return _levenshtein(a, b) <= allowance;
 }

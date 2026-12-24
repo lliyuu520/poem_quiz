@@ -123,7 +123,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=["letter", "word", "sentence", "phonics"], default=None)
+    ap.add_argument("--only", choices=["letter", "word", "sentence", "number", "phonics"], default=None)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--model", default="small.en")
     args = ap.parse_args()
@@ -168,6 +168,10 @@ def main() -> int:
     if args.only in (None, "sentence"):
         for i, item in enumerate(bank["sentences"]):
             expectations.append((f"sentence_{i:02d}", item["en"], "word"))
+    if args.only in (None, "number"):
+        for item in bank.get("numbers", []):
+            key = "number_{}".format(item["digits"].replace(":", "_"))
+            expectations.append((key, expected_text(key, item["en"]), "word"))
     if args.only in (None, "phonics"):
         for item in bank.get("phonics", []):
             key = f"phonics_{item['word']}"

@@ -27,7 +27,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 | 路径 | 内容 |
 |---|---|
 | `lib/data/topic.dart` | **科目抽象** `Topic`：题库 + 分组维度 + 题型集合 + 存储键前缀 + 导航归属（`group` 学科组 id、`tabLabel` 二级块短名）；`TopicMode`（quiz / sudoku） |
-| `lib/data/topics.dart` | `kTopics`（诗词、拼音、成语、文学常识、歇后语、错别字、文言实词、词语、数学、英语、数独）、`kSubjectGroups`（语文/数学/英语三组，数独不入组）、`kDefaultTopic`；新增科目在这里加一条 |
+| `lib/data/topics.dart` | `kTopics`（诗词、拼音、成语、文学常识、歇后语、错别字、文言实词、词语、数学、英语、拼读、数独）、`kSubjectGroups`（语文/数学/英语三组，数独不入组）、`kDefaultTopic`；新增科目在这里加一条 |
 | `lib/data/practice_scope.dart` | **练习范围 + 难度策略**：`PracticeScope` / `ScopeKind` / `ChallengeTier` / `PracticePlan`，把范围选择解析成出题计划 |
 | `lib/data/pinyin.dart` | 拼音题库 `kPinyin`：320 条，年级 1-6 分档（**由 `tool/gen_pinyin.py` 生成，不要手改**） |
 | `lib/data/math.dart` | 数学题库 `kMath`：610 条规则生成（普通算式 488：一 196 / 二 162 / 三 130；逆向填空 86 / 情境应用 36，见「思维拓展题」）；`MathExpr` 解析算式 |
@@ -77,10 +77,10 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 同一 app 内切换科目，进度与错题本**按科目隔离**。
 
 - 页面一律从 `Topic` 取数，**不再直接引用 `kPoems`**。`kPoems` 只应出现在 `topics.dart` 的科目定义里。
-- **科目切换入口是首页顶部的两层 `_TopicTabs`**，不是设置页：一级遍历 `kSubjectGroups`（语文 / 数学 / 英语三组），二级遍历当前组内的科目，文案用 `Topic.displayTabLabel`（即 `tabLabel ?? name`），仅当组内科目数 > 1 时渲染（当前只有语文触发）。**语文有 8 个子科目，二级用块状方格**（`_TopicChip` + `Wrap`）而不是等分 tab：窄屏四列两行、44dp 高，宽屏 48dp——一行等分每格只剩约 40dp 读不清。**数独不在 tab 行**，走标题区的「玩数独」独立入口；数独首页的一级 tab 不渲染，标题区同位置有「去学习」chip（回 `_HomePageState._lastSubjectId` 记的上个学科）——它是数独唯一的切科出口，别删。每组记住上次选中的子科目（`_HomePageState._lastSubTopic` 内存 Map，不落盘）。切换只换根壳里的 `_topic` / `_store` 指针——启动时所有科目的 `ProgressStore` 已一次读齐，切换路径上没有磁盘 IO。
+- **科目切换入口是首页顶部的两层 `_TopicTabs`**，不是设置页：一级遍历 `kSubjectGroups`（语文 / 数学 / 英语三组），二级遍历当前组内的科目，文案用 `Topic.displayTabLabel`（即 `tabLabel ?? name`），仅当组内科目数 > 1 时渲染（当前语文 8 科与英语 2 科触发）。**语文有 8 个子科目，二级用块状方格**（`_TopicChip` + `Wrap`）而不是等分 tab：窄屏四列两行、44dp 高，宽屏 48dp——一行等分每格只剩约 40dp 读不清。**数独不在 tab 行**，走标题区的「玩数独」独立入口；数独首页的一级 tab 不渲染，标题区同位置有「去学习」chip（回 `_HomePageState._lastSubjectId` 记的上个学科）——它是数独唯一的切科出口，别删。每组记住上次选中的子科目（`_HomePageState._lastSubTopic` 内存 Map，不落盘）。切换只换根壳里的 `_topic` / `_store` 指针——启动时所有科目的 `ProgressStore` 已一次读齐，切换路径上没有磁盘 IO。
 - 新增科目 = 在 `topics.dart` 加一个 `Topic`：给 `id`（存储键前缀）、`group`（学科组 id，语文填 `'chinese'`）、`tabLabel`（二级块两字短名）、`entries`、`groupOf`（学习页分组维度）、`metaOf`（列表副标题）、`kinds`（本科目能出的题型）、`tagline`/`intro`（首页文案）、`unit`/`searchHint` 等文案。`seal` 仍是必填构造参数（填个两行字应付即可），但**不要给 `accent`/`accentSoft`/`seal` 接 UI**——字段保留兼容，界面已统一朱红。
 - **题型随科目走，不随玩法走**：`Topic.kinds` 决定本科目能出哪些题型，`buildSession` 不传 `kinds` 时自动取科目题型，不会跨科目混题。玩法只决定题数与是否用错题本/生涯。
-- **学龄分档**：诗词、拼音、数学、成语、文学常识、歇后语、错别字、文言实词、词语都按学龄分档，`buildSession` 的 `grade` 必填。拼音的年级不是「几年级学拼音」（拼音集中在一上教完），而是**题目难度分档**：一年级声韵母与拼读、二年级复韵母与轻声、三年级平翘舌与前后鼻音、四年级易错声韵母、五六年级多音字与进阶易错音。
+- **学龄分档**：诗词、拼音、数学、成语、文学常识、歇后语、错别字、文言实词、词语、英语、拼读都按学龄分档，`buildSession` 的 `grade` 必填。拼音的年级不是「几年级学拼音」（拼音集中在一上教完），而是**题目难度分档**：一年级声韵母与拼读、二年级复韵母与轻声、三年级平翘舌与前后鼻音、四年级易错声韵母、五六年级多音字与进阶易错音。
 - **学龄由出生年月推算，不是用户选择的**（2026-11-19 改）：`gradeForBirth(birthYear, birthMonth)` 按 9 月 1 日入学分界推出在读年级，九年级以上与未入学都落拓展档。出生年月存 `UserProfile`（裸键 `birth_year` / `birth_month`，全局一份，不属于任何科目），设置页修改。**首页没有 `_GradeCard` 了**——推算结果只作为练习范围的默认值。
 - **练习范围与难度策略是两个正交维度**（2026-11-20 改）：`PracticeScope` 决定「出哪些年级的条目」（跟随推荐 / 指定年级 / 年级区间 / 教材全覆盖 / 仅拓展 / 全库），`ChallengeTier` 决定「怎么考」（轻松 / 标准 / 挑战，三档均为 A、B、C、D 四个选项；轻松多认读 / 挑战多回忆）。两者按科目存在 `ProgressStore` 的 `practice_scope` / `challenge_tier` 键，由 `resolvePracticePlan()` 解析成 `PracticePlan`（`weights` + `optionCount` + `kindWeights` + 干扰项偏好），再喂给 `QuizEngine.generate`。**不要在 UI 里重算计划**，首页只调 `resolvePracticePlan()`。
 - **`Topic.graded` 由题库推导，不是构造参数**：`entries` 跨两个年级以上才为 true。数学题库含一~三年级条目（`graded` 自动为 true），推算档高于题库最高年级时题池只含低年级条目，由题池累加加权自然兜底，无需特判。
@@ -116,7 +116,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - 加了新词之后要跑：`python -I tool/gen_english.py --audio`（API Key 只走 stdin）→ `python -I tool/verify_english_audio.py`（ASR 全量校验）→ 上传 `shi-private/en/v2/`。校验不通过就别上传，一个错读音就是给孩子的错误输入。字母合成直接喂原字母「A.」，Qwen 自己读对字母名；**唯一例外 N**——风悦把「N.」稳定读成 /ʌn/（五种 seed 复验一致），`letter_n.opus` 沿用旧 Jenny 音频，重新生成后若缺失要从备份补回（`.wip_backup/english_jenny_opus/letter_n.opus`）。个别裸词形态读不稳的在 `gen_english.py` 的 `TEXT_OVERRIDES` 里改写（egg 带冠词、Key/Rice/Rain 用小写、`Hi!` 改句号），改写文本都经 ASR 逐字复验后才固化。**`Hi!` 的感叹号会让风悦稳定读成 "Bye"**（同 seed 四次复验一致，命中的是「感叹号 + 单音节」组合）：`sentence_25` 在 `TEXT_OVERRIDES` 里改成 `Hi.` 后两次复验都读对，转码链路无关（`Hi.` 的 mp3 与同款 32k opus 都识别为 Hi）。**改 `TEXT_OVERRIDES` 时 `verify_english_audio.py` 的 `text_overrides` 要同步加**，否则校验按题库原文比对会误报。**sent_bread 必须走服务端原生 opus**（`NATIVE_OPUS_RATES`，rate 1.05）：本地「mp3 → ffmpeg libopus」转码会把 is bread 的 /b/ 浊音瞬态削成 /p/，32k~128k 全中，服务端编码器没这个问题。
 - **句子音频键按下标命名，只能追加**：`EnglishAudioKeys.sentence(i)` 是 `sentence_${i}`（`sentence_00` 起），下标来自 `bank["sentences"]` 的数组位置。**往句子数组中间插一条会让后面所有句子的音频全部错位**，孩子听到的和题面对不上，而且不会有任何报错。新增句子一律追加到末尾。
 - **一年级句子池必须非空**（2026-11-23 补）：原来 24 条句子全缺省成二年级，一年级的 `englishSentence` 一道都出不来。现在 47 条（g1 25 / g2 12 / g3 10），一年级以问候、礼貌、课堂指令、表达需求、简单提问为主——**低龄优先词汇与日常用语，不做语法讲解**，句子是整句听读记忆。`test/english_test.dart` 有「一年级有日常用语与问候句」「一年级能出满听句选义」两条用例守着。
-- `QuizEngine._tryMake` 的 switch 必须覆盖 `QuestionKind` 全部成员（含 5 个 `english*`），否则 switch 不穷尽会让**整个测试套件编译不过**，表现为「loading ...」后直接失败，而不是某条用例红。
+- `QuizEngine._tryMake` 的 switch 必须覆盖 `QuestionKind` 全部成员（含 7 个 `english*` 与 2 个 `phonics*`），否则 switch 不穷尽会让**整个测试套件编译不过**，表现为「loading ...」后直接失败，而不是某条用例红。
 - **英语干扰项要排除字母条目**：字母也是纯小写英文，混进「听音选词」会变成「听 cat 选 H」。`_englishListen` 的 `excludePoem` 里已排除 `_isEnglishLetter`。
 - **题型占比上限**（2026-11-23 加）：`kindWeights` 只影响「谁更容易被抽到」，压不住题池结构造成的硬偏斜——26 个字母条目只能出大小写题，而它们占一年级题池一半，实测一局 10 题有 5.5 题是大小写，与「以听为主」相反。所以 `kKindShareCaps`（`practice_scope.dart`）给 `englishCase` 设了 0.25 占比天花，由 `PracticePlan.kindShareCaps` 传给 `QuizEngine.generate`。**上限用比例不用绝对题数**（一局有 10 题与 15 题两种规模），且**只在可选题型多于一种时生效**——只点一种题型时无视上限，否则定向练大小写凑不满一局。被上限挡住的条目会从待选池消耗掉但不算已用，后续由别的条目补足，所以压的是占比不是整局长度（用例断言每局仍 ≥9.5 题）。
 - 拼单词（`englishSpell`）属于填空题：`Question.isBlank` 包含它，`_BlankPrompt` 对它走「单行紧贴显示」（`c□t`）而不是诗句的上下分行，否则看不出是个词。
@@ -133,7 +133,8 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
   - 守卫：`_isEnglishWord` / `_isEnglishSentence` 必须排除数字条目（数字 `title` 首字母大写、`dynasty` 是 `数字`/`时刻`），`_englishMeaning` / `_englishListen` 的干扰项池只从单词条目取。
   - 掌握度：`ProgressStore.masteryLevels`（仅 `english` / `phonics` 科目记账）答对 +1 上限 3、答错 -1 下限 0；3 级进 `masteredEntryIds`，`QuizEngine.generate(masteredIds:)` 把它排在 fresh/seen 之后（只有没有未掌握可出时才轮到）；`resetCareer` 一并清空。
   - 慢速：`SpeechAudio.play(key, rate: 0.7)`，`SpeakButton.rate` 控制；每次播放都显式 `setPlaybackRate` 复位。听音题干与学习/错题本词条的喇叭旁都有「慢速」按钮。
-  - 新增音频（30 条短语句子 + 74 条拼读例词）尚未生成：需用 `python -I tool/gen_english.py --audio`（API Key 走 stdin）生成并 ASR 校验后上传 OSS `shi-private/en/v2/`。
+  - 数字与时刻音频键 `number_{数字形式}`（`1:00` → `number_1_00`），时间短语（`时刻`）可出听音打字，`englishNumber` 两个方向都挂喇叭。
+  - 新增音频（30 条短语句子 + 39 条数字/时刻 + 74 条拼读例词）尚未生成：需用 `python -I tool/gen_english.py --audio`（API Key 走 stdin）生成并 ASR 校验后上传 OSS `shi-private/en/v2/`。
 - **模拟器验证要临时改 ABI**：`android/app/build.gradle.kts` 的 `abiFilters` 只有 `arm64-v8a`，`gradle.properties` 的 `disable-abi-filtering=true` 会覆盖它。在 x86_64 模拟器上验证要先临时改成 `listOf("arm64-v8a", "x86_64")` 且把 `disable-abi-filtering` 设为 false，验完**必须改回来**（否则 release 包会变 48MB）。
 
 ## 启动前状态

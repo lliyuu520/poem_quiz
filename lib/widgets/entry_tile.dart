@@ -132,9 +132,14 @@ class _EntryTileState extends State<EntryTile> {
                     else if (EntrySpeakButton.audioKeyForEntry(
                           widget.name,
                           widget.group,
+                          detail: widget.detail,
                         ) !=
                         null)
-                      EntrySpeakButton(title: widget.name, group: widget.group),
+                      EntrySpeakButton(
+                        title: widget.name,
+                        group: widget.group,
+                        detail: widget.detail,
+                      ),
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Icon(

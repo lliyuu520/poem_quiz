@@ -220,6 +220,7 @@ void main() {
         'total_answered': 9,
         'wrong_poems': <Object?>['唐|杜甫|春望', 123, null],
         'stage_cleared': <String, Object?>{'one': 2, 'two': 'bad'},
+        'mastery_levels': <String, Object?>{'a': 99, 'b': -5, 'c': 'bad'},
         'challenge_tier': 'nonexistent',
         'practice_scope': '{bad json',
       });
@@ -227,6 +228,7 @@ void main() {
       expect(store.totalAnswered, 9, reason: '合法字段照常应用');
       expect(store.wrongPoemIds, ['唐|杜甫|春望'], reason: '非字符串元素被丢弃');
       expect(store.stageCleared, {'one': 2}, reason: '非整数字段被丢弃');
+      expect(store.masteryLevels, {'a': 3, 'b': 0}, reason: '掌握度夹回 0~3');
       expect(store.challengeTier, ChallengeTier.standard);
       expect(store.practiceScope, PracticeScope.recommended);
     });

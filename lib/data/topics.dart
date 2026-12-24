@@ -225,9 +225,9 @@ const Topic kPhonicsTopic = Topic(
 );
 
 String _phonicsGroupOf(Poem p) => p.dynasty;
-String _phonicsMeta(Poem p) => '${p.title} ${p.author}';
+String _phonicsMeta(Poem p) => '${p.title} · ${p.author}';
 String _phonicsName(Poem p) => p.title;
-String _phonicsSummary(Poem p) => '${p.title} ${p.author}';
+String _phonicsSummary(Poem p) => '${p.title} · ${p.author}';
 
 /// 字母条目是「A · a」，词条是「cat · 猫」，句子是「I like apples. · 我喜欢苹果。」
 String _englishSummaryFromId(List<String> parts) =>

@@ -60,8 +60,11 @@ class ProgressStore extends ChangeNotifier {
   /// 已掌握（3 级）的条目 id，供出题引擎把这类条目排到队尾。
   Set<String> get masteredEntryIds => <String>{
         for (final e in masteryLevels.entries)
-          if (e.value >= 3) e.key,
+          if (e.value >= masteryThreshold) e.key,
       };
+
+  /// 掌握度上限与「已掌握」门槛。答对 +1 夹到该值，答错 -1 夹到 0。
+  static const int masteryThreshold = 3;
 
   /// 本科目是否记录 0~3 级掌握度（英语与拼读）。
   bool get _tracksMastery => topicId == 'english' || topicId == 'phonics';
@@ -130,11 +133,11 @@ class ProgressStore extends ChangeNotifier {
     final mastery = _prefs.getString(_key(_kMastery));
     if (mastery != null) {
       try {
-        final map = jsonDecode(mastery) as Map<String, dynamic>;
         masteryLevels
           ..clear()
-          ..addAll(map.map((k, v) => MapEntry(k, v is int ? v : 0)));
-      } on FormatException {
+          ..addAll(_asMasteryMap(jsonDecode(mastery)));
+      } catch (_) {
+        // 坏 JSON 或类型不对（如存成了数组）都回落为空，不让启动崩。
         masteryLevels.clear();
       }
     }
@@ -213,7 +216,7 @@ class ProgressStore extends ChangeNotifier {
       ..addAll(_asStringList(snapshot[_kPracticed]));
     masteryLevels
       ..clear()
-      ..addAll(_asIntMap(snapshot[_kMastery]));
+      ..addAll(_asMasteryMap(snapshot[_kMastery]));
     stageCleared
       ..clear()
       ..addAll(_asIntMap(snapshot[_kStages]));
@@ -260,6 +263,12 @@ class ProgressStore extends ChangeNotifier {
           entry.key as String: entry.value as int,
     };
   }
+
+  /// 掌握度只允许 0~3：脏存档里超界或为负的值夹回合法区间。
+  static Map<String, int> _asMasteryMap(Object? value) => <String, int>{
+        for (final entry in _asIntMap(value).entries)
+          entry.key: entry.value.clamp(0, masteryThreshold),
+      };
 
   static ChallengeTier _decodeTier(Object? name) => ChallengeTier.values
       .firstWhere((t) => t.name == name, orElse: () => ChallengeTier.standard);
@@ -315,7 +324,7 @@ class ProgressStore extends ChangeNotifier {
     if (_tracksMastery) {
       for (final id in clearedIds) {
         final lv = (masteryLevels[id] ?? 0) + 1;
-        masteryLevels[id] = lv > 3 ? 3 : lv;
+        masteryLevels[id] = lv > masteryThreshold ? masteryThreshold : lv;
       }
       for (final id in wrongIds) {
         final lv = (masteryLevels[id] ?? 0) - 1;

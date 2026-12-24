@@ -95,7 +95,11 @@ class QuizEngine {
     if (available.isEmpty) return result;
 
     // 错题优先：偏好诗先出（最多前 3 题），其余按加权抽样消耗。
-    final preferred = available.where((p) => preferPoemIds.contains(p.id)).toList()..shuffle(_random);
+    // 已掌握（3 级）条目即使还在错题本里也不走错题优先——它属于队尾队列。
+    final preferred = available
+        .where((p) => preferPoemIds.contains(p.id) && !masteredIds.contains(p.id))
+        .toList()
+      ..shuffle(_random);
     final pendingPreferred = <Poem>[...preferred];
 
     // 未练优先：已练过的条目排到队尾，没练过的先出。
@@ -107,9 +111,10 @@ class QuizEngine {
     final seen = <Poem>[];
     final mastered = <Poem>[];
     for (final p in available) {
-      if (preferPoemIds.contains(p.id)) continue;
       if (masteredIds.contains(p.id)) {
         mastered.add(p);
+      } else if (preferPoemIds.contains(p.id)) {
+        continue;
       } else {
         (practicedIds.contains(p.id) ? seen : fresh).add(p);
       }
@@ -1456,11 +1461,13 @@ class QuizEngine {
   Question? _englishDictation(Poem entry) {
     final word = _isEnglishWord(entry);
     final sentence = _isEnglishSentence(entry);
-    if (!word && !sentence) return null;
+    // 纯时间短语（如 One o'clock）走听写；普通数字走英文互转选择题。
+    final timePhrase = _isEnglishNumber(entry) && entry.dynasty == '时刻';
+    if (!word && !sentence && !timePhrase) return null;
     return Question(
       kind: QuestionKind.englishDictation,
       poem: entry,
-      prompt: word ? '听一听，把单词写下来' : '听一听，把句子写下来',
+      prompt: word ? '听一听，把单词写下来' : '听一听，把听到的内容写下来',
       focus: '',
       key: '${entry.id}|enDictation',
       typedAnswer: entry.title,
@@ -1513,10 +1520,22 @@ class QuizEngine {
     if (distractors.length < need) return null;
 
     final options = <String>[answer, ...distractors]..shuffle(_random);
+    // 提示：数字→英文给词数；英文→数字给位数或「几点几分」。
+    final String hint;
+    if (digitsToEnglish) {
+      final n = entry.title.trim().split(RegExp(r'\s+')).length;
+      hint = '$n 个词';
+    } else if (entry.author.contains(':')) {
+      hint = '几点几分（按 时:分 写）';
+    } else {
+      hint = '${entry.author.length} 位数';
+    }
     return Question(
       kind: QuestionKind.englishNumber,
       poem: entry,
-      prompt: digitsToEnglish ? '这个数字用英语怎么说？' : '这个英文表示什么数字或时间？',
+      prompt: digitsToEnglish
+          ? '这个数字用英语怎么说？（$hint）'
+          : '这个英文表示什么数字或时间？（$hint）',
       focus: digitsToEnglish ? entry.author : entry.title,
       key: '${entry.id}|enNumber|${digitsToEnglish ? 'd2e' : 'e2d'}',
       options: options,
@@ -1552,6 +1571,8 @@ class QuizEngine {
       ..shuffle(_random);
     for (final p in others) {
       final g = p.title;
+      // 同音素的条目也是正确答案（c/k/ck 都发 /k/、ai/ay 都发 /eɪ/），不能当干扰项。
+      if (p.author == entry.author) continue;
       if (!seen.add(g)) continue;
       if (word.contains(g.toLowerCase())) continue;
       distractors.add(g);

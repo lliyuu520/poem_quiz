@@ -115,8 +115,11 @@ void main() {
       for (final t in <String>['出行', '点餐', '沟通', '社交']) {
         expect(phraseThemes.contains(t), isTrue, reason: '缺少「$t」类短语');
       }
-      // 新增只能追加：新短语的下标必须大于早期 47 句的下标。
+      // 新增只能追加：原有 47 句的位置不能被挤动（音频键按下标绑定）。
       expect(kEnglishSentences.length, greaterThan(47));
+      expect(kEnglishSentenceTexts[0], 'I like apples.');
+      expect(kEnglishSentenceTexts[13], 'Thank you.');
+      expect(kEnglishSentenceTexts[46], 'How many?');
     });
 
     test('拼读题库：id 唯一、例词唯一、每阶有题、有中文释义', () {
@@ -361,7 +364,7 @@ void main() {
       expect(sentenceCount, greaterThan(0));
     });
 
-    test('数字互转：两个方向都能出，选项唯一且答案与题干对应', () {
+    test('数字互转：两个方向都能出，选项唯一、带提示且答案与题干对应', () {
       final engine = englishEngine(59);
       var d2e = 0;
       var e2d = 0;
@@ -374,6 +377,7 @@ void main() {
           expect(q.kind, QuestionKind.englishNumber);
           expect(q.options.toSet().length, q.options.length,
               reason: '数字题选项重复：${q.options}');
+          expect(q.prompt, contains('（'), reason: '数字题应带位数或词数提示');
           if (q.focus == q.poem.author) {
             d2e++;
             expect(q.answerText, q.poem.title);
@@ -389,6 +393,56 @@ void main() {
       }
       expect(d2e, greaterThan(0));
       expect(e2d, greaterThan(0));
+    });
+
+    test('时间短语能走听音打字，普通数字不进听写', () {
+      final engine = englishEngine(79);
+      final produced = <String>[];
+      for (var round = 0; round < 10; round++) {
+        for (final q in engine.generate(
+          count: 15,
+          kinds: <QuestionKind>{QuestionKind.englishDictation},
+          gradeWeights: <int, double>{for (final e in kEnglish) e.grade: 1.0},
+        )) {
+          produced.add(q.poem.id);
+        }
+      }
+      final timeIds = kEnglishNumbers
+          .where((e) => e.dynasty == '时刻')
+          .map((e) => e.id)
+          .toSet();
+      expect(produced.any(timeIds.contains), isTrue,
+          reason: '时间短语应能出听音打字');
+      final plainNumberIds = kEnglishNumbers
+          .where((e) => e.dynasty == '数字')
+          .map((e) => e.id)
+          .toSet();
+      expect(produced.any(plainNumberIds.contains), isFalse,
+          reason: '普通数字走英文互转，不应进听写');
+    });
+
+    test('数字与短语不会混进单词类题型', () {
+      final engine = englishEngine(83);
+      final numberIds = kEnglishNumbers.map((e) => e.id).toSet();
+      final phraseIds = kEnglishSentences.map((e) => e.id).toSet();
+      for (final kind in <QuestionKind>[
+        QuestionKind.englishListen,
+        QuestionKind.englishMeaning,
+        QuestionKind.englishSpell,
+      ]) {
+        for (var round = 0; round < 10; round++) {
+          for (final q in engine.generate(
+            count: 10,
+            kinds: <QuestionKind>{kind},
+            gradeWeights: allGrades(),
+          )) {
+            expect(numberIds.contains(q.poem.id), isFalse,
+                reason: '$kind 出了数字条目：${q.poem.title}');
+            expect(phraseIds.contains(q.poem.id), isFalse,
+                reason: '$kind 出了句子/短语条目：${q.poem.title}');
+          }
+        }
+      }
     });
 
     test('拼读科目只出拼读题型，两型都能出满一局', () {
@@ -429,6 +483,12 @@ void main() {
             if (o == q.answerText) continue;
             expect(word.contains(o.toLowerCase()), isFalse,
                 reason: '干扰项 $o 也出现在例词 $word 里，会变成第二个正确答案');
+            // 同音素的字母组合也是正确答案（c/k/ck 都发 /k/），不能当干扰项。
+            final samePhoneme = kPhonics.any(
+              (p) => p.title == o && p.author == q.poem.author,
+            );
+            expect(samePhoneme, isFalse,
+                reason: '干扰项 $o 与 ${q.poem.title} 同音素，选项里有两个正确答案');
           }
         }
       }
@@ -509,13 +569,16 @@ void main() {
       expect(EntrySpeakButton.audioKeyForEntry('静夜思', '唐'), isNull);
     });
 
-    test('拼读条目按阶段找例词音频，数字条目没有音频键', () {
+    test('拼读条目按阶段找例词音频，数字条目按数字形式找音频', () {
       expect(
         EntrySpeakButton.audioKeyForEntry('sh', '第2阶'),
         EnglishAudioKeys.phonicsWord('ship'),
       );
-      expect(EntrySpeakButton.audioKeyForEntry('Twenty', '数字'), isNull);
-      expect(EntrySpeakButton.audioKeyForEntry('Quarter to three', '时刻'), isNull);
+      expect(EntrySpeakButton.audioKeyForEntry('Twenty', '数字'), 'number_20');
+      expect(
+        EntrySpeakButton.audioKeyForEntry('Quarter to three', '时刻'),
+        'number_2_45',
+      );
     });
 
     test('题库里每个词都能反查到音频键', () {
@@ -574,18 +637,41 @@ void main() {
       );
     });
 
-    test('子串包含要求长短比 ≥ 0.6', () {
+    test('子串包含要求长短比 ≥ 0.6，且只用于句子/短语', () {
       expect(matchesEnglishAnswer(input: 'good', target: 'Good morning!'), isFalse);
       expect(
         matchesEnglishAnswer(input: 'how are', target: 'How are you?'),
         isTrue,
       );
+      // 单词不走子串：'at' 不能判对 'cat'。
+      expect(matchesEnglishAnswer(input: 'at', target: 'cat'), isFalse);
+      expect(matchesEnglishAnswer(input: 'an', target: 'ant'), isFalse);
+      expect(matchesEnglishAnswer(input: 'cats', target: 'cat'), isFalse);
     });
 
-    test('空输入不算对，斜杠分隔多答案都接受', () {
+    test('数字不同的句子不算近拼写', () {
+      expect(
+        matchesEnglishAnswer(input: 'I have 2 cats', target: 'I have 20 cats.'),
+        isFalse,
+      );
+      expect(
+        matchesEnglishAnswer(input: 'I have 2 cats', target: 'I have two cats.'),
+        isTrue,
+      );
+    });
+
+    test('空输入不算对，斜杠分隔多答案与括号变体都接受', () {
       expect(matchesEnglishAnswer(input: '   ', target: 'cat'), isFalse);
       expect(matchesEnglishAnswer(input: 'mom', target: 'mom/mother'), isTrue);
       expect(matchesEnglishAnswer(input: 'mother', target: 'mom/mother'), isTrue);
+      expect(
+        matchesEnglishAnswer(input: 'hello', target: 'Hello (informal)'),
+        isTrue,
+      );
+      expect(
+        matchesEnglishAnswer(input: 'mum', target: 'mom (mum)'),
+        isTrue,
+      );
     });
   });
 
