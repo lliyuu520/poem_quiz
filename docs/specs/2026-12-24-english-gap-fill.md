@@ -1,6 +1,6 @@
 # 英语科目缺口补齐（basic-english 并入）Spec
 
-> 状态：待发布（2026-12-24 建立并实现，T1–T6 完成、门禁三条通过；新增音频待生成上传）
+> 状态：已发布（0.5.7+20，2026-12-24；T1–T6 完成、门禁三条通过；新增音频待生成上传）
 > 前置：英语跟读（`docs/specs/2026-12-24-english-read-aloud.md`）先收口（WIP = 1）
 > 来源：开源项目 [JohnBendfeldt/basic-english](https://github.com/JohnBendfeldt/basic-english)（MIT，品牌名/域名/标识不可复用）
 > 待办表入口：`docs/development-progress.md`「功能待办表」
