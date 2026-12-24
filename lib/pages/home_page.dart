@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/account_service.dart';
+import '../data/daily_quest.dart';
 import '../data/grade.dart';
 import '../data/practice_scope.dart';
 import '../data/profile.dart';
@@ -21,7 +22,10 @@ import 'study_page.dart';
 import 'sudoku_page.dart';
 import 'wrong_book_page.dart';
 
-/// 首页：按出生年月定学龄、选玩法，开始一局。
+/// 首页：按出生年月定学龄、看今日任务，开始一局。
+
+/// 每局固定题数。每日任务目标独立在设置页调整，不跟随一局题数。
+const int _sessionCount = 10;
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -31,6 +35,7 @@ class HomePage extends StatefulWidget {
     this.account,
     this.stores,
     this.topics,
+    this.dailyQuest,
     required this.onSwitchTopic,
   });
 
@@ -45,6 +50,9 @@ class HomePage extends StatefulWidget {
   final Map<String, ProgressStore>? stores;
   final List<Topic>? topics;
 
+  /// 全局每日任务。根壳加载一份后透传；未传时页面自行加载一份兜底。
+  final DailyQuest? dailyQuest;
+
   /// 切换科目。由根壳重建存档与页面树。
   final void Function(Topic topic) onSwitchTopic;
 
@@ -55,8 +63,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late QuizEngine _engine = QuizEngine(poems: widget.topic.entries);
 
-  /// 当前选中的玩法。玩法默认「快问快答」；学龄不再手选，由出生年月推算。
-  GameMode _mode = GameMode.quick;
+  /// 全局每日任务（打卡）。根壳注入同一份，设置页改目标后首页同步刷新。
+  DailyQuest? _quest;
 
   /// 数独当前选中的难度档。开局时沿用上次通关的最高档。
   SudokuDifficulty _difficulty = SudokuDifficulty.one;
@@ -76,6 +84,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    _quest = widget.dailyQuest;
+    if (_quest == null) _loadQuestFallback();
     _difficulty = _highestUnlocked;
     if (!widget.topic.isBoardGame) _lastSubjectId = widget.topic.id;
     _lastSubTopic[widget.topic.group] = widget.topic.id;
@@ -91,7 +101,6 @@ class _HomePageState extends State<HomePage> {
     _difficulty = _highestUnlocked;
     _scope = widget.store.practiceScope;
     _tier = widget.store.challengeTier;
-    _mode = GameMode.quick;
     // 离开学科（如进数独）时记住它，「去学习」好回去。
     if (!oldWidget.topic.isBoardGame) _lastSubjectId = oldWidget.topic.id;
     if (!widget.topic.isBoardGame) _lastSubTopic[widget.topic.group] = widget.topic.id;
@@ -218,6 +227,13 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  /// 未注入每日任务时自行加载一份（独立构造的测试页用）。
+  Future<void> _loadQuestFallback() async {
+    final quest = await DailyQuest.load();
+    if (!mounted) return;
+    setState(() => _quest = quest);
+  }
+
   Future<void> _start() async {
     // 数独没有题库也不走答题页，直接开盘。
     if (widget.topic.isBoardGame) {
@@ -239,21 +255,14 @@ class _HomePageState extends State<HomePage> {
     final session = buildSession(
       engine: _engine,
       topic: widget.topic,
-      count: _mode.count,
+      count: _sessionCount,
       plan: plan,
-      preferPoemIds: _mode.useWrongBook
-          ? _store.wrongPoemIds
-          : const <String>[],
-      excludePoemIds: _mode.isCareer
-          ? _store.masteredPoemIds
-          : const <String>{},
       practicedIds: _store.practicedEntryIds,
       masteredIds: _store.masteredEntryIds,
-      careerMode: _mode.isCareer,
     );
 
     if (session.questions.isEmpty) {
-      _toast(_mode.isCareer ? '当前范围内条目已全部掌握，去学习模式调整或重置生涯' : '当前范围出不了题，换个范围试试');
+      _toast('当前范围出不了题，换个范围试试');
       return;
     }
 
@@ -262,15 +271,19 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => QuizPage(
           session: session,
           store: _store,
-          onFinish: (s) => _store.recordSession(
-            score: s.score,
-            answered: s.index + 1,
-            correct: s.correctCount,
-            wrongIds: s.wrongPoemIds,
-            clearedIds: s.clearedPoemIds,
-            practicedIds: s.practicedPoemIds,
-            careerMode: s.careerMode,
-          ),
+          dailyQuest: _quest,
+          onFinish: (s) async {
+            await _store.recordSession(
+              score: s.score,
+              answered: s.index + 1,
+              correct: s.correctCount,
+              wrongIds: s.wrongPoemIds,
+              clearedIds: s.clearedPoemIds,
+              practicedIds: s.practicedPoemIds,
+            );
+            // 每日任务全局累计：所有科目答题都算，数独不走这里。
+            await (_quest ?? widget.dailyQuest)?.recordAnswered(s.index + 1);
+          },
         ),
       ),
     );
@@ -294,6 +307,7 @@ class _HomePageState extends State<HomePage> {
           account: account ?? AccountService(),
           stores: widget.stores ?? <String, ProgressStore>{},
           topics: widget.topics ?? kTopics,
+          dailyQuest: _quest ?? widget.dailyQuest,
         ),
       ),
     );
@@ -302,9 +316,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    // store 是 ChangeNotifier：掌握数、错题数等统计靠它刷新。
+    // store 是 ChangeNotifier：错题数等统计靠它刷新；每日任务独立刷新。
     return AnimatedBuilder(
-      animation: _store,
+      animation: Listenable.merge(<Listenable?>[_store, _quest]),
       builder: (context, _) => _buildPage(context),
     );
   }
@@ -435,40 +449,17 @@ class _HomePageState extends State<HomePage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              // stretch 让三张卡强制等高：卡片内容行数不同
-                              // 时，默认居中会让选中卡比邻居矮一截，选中态
-                              // 看起来像被压下去了。
-                              IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    for (final mode
-                                        in GameMode.values) ...<Widget>[
-                                      Expanded(
-                                        child: _ModeChip(
-                                          mode: mode,
-                                          topic: widget.topic,
-                                          selected: mode == _mode,
-                                          onTap: () =>
-                                              setState(() => _mode = mode),
-                                          wide: true,
-                                          roomy: roomy,
-                                        ),
-                                      ),
-                                      if (mode != GameMode.values.last)
-                                        const SizedBox(width: 12),
-                                    ],
-                                  ],
+                              if (_quest != null)
+                                _DailyTaskCard(
+                                  quest: _quest!,
+                                  wide: true,
+                                  roomy: roomy,
                                 ),
-                              ),
                               SizedBox(height: roomy ? 28 : 20),
                               PrimaryButton(
                                 label: aboveLevel
                                     ? '本科目高于当前学龄'
-                                    : (_mode.isCareer
-                                        ? '开始生涯'
-                                        : '开始答题'),
+                                    : '开始答题',
                                 icon: aboveLevel
                                     ? Icons.lock_outline
                                     : Icons.play_arrow_rounded,
@@ -482,8 +473,7 @@ class _HomePageState extends State<HomePage> {
                               SizedBox(height: roomy ? 24 : 20),
                               Center(
                                 child: Text(
-                                  '共 ${widget.topic.entries.length} ${widget.topic.unit} · '
-                                  '已掌握 ${_store.masteredPoemIds.length} · 离线可玩',
+                                  '共 ${widget.topic.entries.length} ${widget.topic.unit} · 离线可玩',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 14,
@@ -552,21 +542,7 @@ class _HomePageState extends State<HomePage> {
           else
             _TopicIntro(topic: widget.topic),
           const SizedBox(height: 14),
-          Row(
-            children: <Widget>[
-              for (final mode in GameMode.values) ...<Widget>[
-                Expanded(
-                  child: _ModeChip(
-                    mode: mode,
-                    topic: widget.topic,
-                    selected: mode == _mode,
-                    onTap: () => setState(() => _mode = mode),
-                  ),
-                ),
-                if (mode != GameMode.values.last) const SizedBox(width: 8),
-              ],
-            ],
-          ),
+          if (_quest != null) _DailyTaskCard(quest: _quest!),
         ],
         // 主操作紧跟选择项。
         const SizedBox(height: 20),
@@ -575,7 +551,7 @@ class _HomePageState extends State<HomePage> {
               ? '开始${_difficulty.title}'
               : aboveLevel
               ? '本科目高于当前学龄'
-              : (_mode.isCareer ? '开始生涯' : '开始答题'),
+              : '开始答题',
           icon: isBoard
               ? Icons.play_arrow_rounded
               : aboveLevel
@@ -592,8 +568,7 @@ class _HomePageState extends State<HomePage> {
           child: Text(
             isBoard
                 ? '离线可玩 · 共 ${SudokuDifficulty.values.length} 档'
-                : '共 ${widget.topic.entries.length} ${widget.topic.unit} · '
-                      '已掌握 ${_store.masteredPoemIds.length} · 离线可玩',
+                : '共 ${widget.topic.entries.length} ${widget.topic.unit} · 离线可玩',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -606,57 +581,6 @@ class _HomePageState extends State<HomePage> {
       ],
     );
   }
-}
-
-/// 玩法配置。放在这里而不是散落在 UI 里，方便后续调参。
-///
-/// 副标题里的 `{name}` 按当前科目替换——诗词说「答对的诗」，数学说「答对的数学」。
-/// 保留替换能力：说明文案里可能再引入科目名，不必改调用处。
-enum GameMode {
-  quick(
-    title: '快问快答',
-    // 与另两张卡一样按语义分行：三张卡的说明都是「题数＋两行说明」，
-    // 等高拉伸后视觉节奏才统一。单行会让这张卡的说明上方多出空白。
-    subtitle: '各题型\n随机出',
-    icon: Icons.bolt_outlined,
-    count: 10,
-  ),
-  review(
-    title: '错题重练',
-    subtitle: '从错题本里挑题\n答对即移出',
-    icon: Icons.history_edu_outlined,
-    count: 10,
-    useWrongBook: true,
-  ),
-  career(
-    title: '生涯模式',
-    // 每段都在卡片宽度内放得下，不靠系统折行——「答对的诗词不再出现」这种
-    // 长句会被折成「不再」「出现」两行，句意被拆开。
-    subtitle: '答对的不再出现\n逐步通关全库',
-    icon: Icons.military_tech_outlined,
-    count: 15,
-    isCareer: true,
-  );
-
-  const GameMode({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.count,
-    this.useWrongBook = false,
-    this.isCareer = false,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final int count;
-  final bool useWrongBook;
-  final bool isCareer;
-
-  /// 按科目替换占位符。用科目名而不是 unit：数学的 unit 是「题」，
-  /// 「答对的题不再出现」太泛，不如「答对的数学」明确。
-  String subtitleFor(Topic topic) => subtitle.replaceAll('{name}', topic.name);
 }
 
 /// 科目导航：一级是三个学科组（语文/数学/英语），二级是该组内的子科目。
@@ -1985,121 +1909,88 @@ class _StageCard extends StatelessWidget {
   }
 }
 
-/// 玩法选择：窄屏是横排三个紧凑 chip；宽屏加高并亮出各玩法的一句话说明，
-/// 超高竖屏（roomy）再放大一档触控与字号。
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    required this.mode,
-    required this.topic,
-    required this.selected,
-    required this.onTap,
+/// 今日任务卡：当日答题进度与打卡标记。全局累计，所有科目合并计算。
+class _DailyTaskCard extends StatelessWidget {
+  const _DailyTaskCard({
+    required this.quest,
     this.wide = false,
     this.roomy = false,
   });
 
-  final GameMode mode;
-  final Topic topic;
-  final bool selected;
-  final VoidCallback onTap;
-
-  /// 宽屏形态：加高、展示题数 + 副标题。
+  final DailyQuest quest;
   final bool wide;
-
-  /// 宽屏且屏幕高（平板竖屏）：再放大一档。
   final bool roomy;
 
   @override
   Widget build(BuildContext context) {
+    final done = quest.done;
+    final goal = quest.goal;
+    final checked = quest.checkedIn;
+    final accent = checked ? AppColors.jade : AppColors.seal;
     return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            // stretch 拉伸后高度由 Row 决定；width 未定，minHeight 只是
-            // 兜底下限（单张卡单独渲染时的最小高度）。
-            constraints: BoxConstraints(
-              minHeight: roomy ? 148 : (wide ? 132 : 92),
-            ),
-            padding: EdgeInsets.symmetric(
-              horizontal: wide ? 12 : 8,
-              vertical: wide ? 14 : 12,
-            ),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.sealSoft : AppColors.card,
-              borderRadius: BorderRadius.circular(AppMetric.radiusChip),
-              border: Border.all(
-                color: selected ? AppColors.seal : AppColors.lineStrong,
-                width: selected ? 2 : 1,
-              ),
-            ),
-            child: Column(
-              // 宽屏下外层 IntrinsicHeight + stretch 要把三张卡拉到同高，
-              // mainAxisSize.min 会让 Column 只取内容高度、不跟着拉伸。
-              mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
+      container: true,
+      label: checked
+          ? '今日任务，完成 $done / $goal 题，已打卡'
+          : '今日任务，完成 $done / $goal 题',
+      child: InkCard(
+        padding: EdgeInsets.symmetric(
+          horizontal: wide ? 18 : 14,
+          vertical: roomy ? 18 : (wide ? 16 : 12),
+        ),
+        borderColor: checked ? AppColors.jade : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
               children: <Widget>[
                 Icon(
-                  mode.icon,
-                  size: roomy ? 26 : (wide ? 24 : 22),
-                  color: selected ? AppColors.seal : AppColors.inkSoft,
+                  checked ? Icons.task_alt : Icons.today_outlined,
+                  size: roomy ? 22 : 20,
+                  color: accent,
                 ),
-                SizedBox(height: roomy ? 10 : (wide ? 8 : 6)),
+                const SizedBox(width: 8),
                 Text(
-                  mode.title,
-                  textAlign: TextAlign.center,
+                  '今日任务',
                   style: serif(
-                    roomy ? 17 : (wide ? 17 : 15),
+                    roomy ? 17 : 15,
                     weight: FontWeight.w600,
                     spacing: 1,
-                    color: selected ? AppColors.seal : AppColors.ink,
                   ),
                 ),
-                SizedBox(height: roomy ? 7 : (wide ? 6 : 4)),
-                // 宽屏双栏后玩法卡只有约 1/3 栏宽。题数单独一行，说明用
-                // `\n` 钉住断点（见 GameMode 的 subtitle），避免「10 题 ·
-                // 各题型」「随机出」这种把句意拆开的折行。
-                if (wide)
-                  Flexible(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          '${mode.count} 题',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.inkFaint,
-                            height: 1.4,
-                          ),
-                        ),
-                        Text(
-                          mode.subtitleFor(topic),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.inkSoft,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Text(
-                    '${mode.count} 题',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.inkSoft,
-                      height: 1.4,
-                    ),
+                const Spacer(),
+                Text(
+                  checked ? '$done / $goal 题 · 已打卡' : '$done / $goal 题',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: checked ? AppColors.jade : AppColors.inkSoft,
+                    fontWeight: checked ? FontWeight.w600 : FontWeight.w500,
                   ),
+                ),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: quest.progress,
+                minHeight: 4,
+                backgroundColor: AppColors.line,
+                valueColor: AlwaysStoppedAnimation<Color>(accent),
+              ),
+            ),
+            if (wide) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                '每日答满 $goal 题视为打卡 · 所有科目合并计算 · 数独不计',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.inkFaint,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

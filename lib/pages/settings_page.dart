@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../data/account_service.dart';
+import '../data/daily_quest.dart';
 import '../data/grade.dart';
 import '../data/practice_scope.dart';
 import '../data/profile.dart';
@@ -16,7 +17,7 @@ import '../widgets/common.dart';
 import 'login_page.dart';
 import 'sync_page.dart';
 
-/// 设置页：出生年月、生涯进度重置与检查更新。
+/// 设置页：出生年月、每日任务目标与检查更新。
 class SettingsPage extends StatefulWidget {
   SettingsPage({
     super.key,
@@ -26,6 +27,7 @@ class SettingsPage extends StatefulWidget {
     AccountService? account,
     Map<String, ProgressStore>? stores,
     List<Topic>? topics,
+    this.dailyQuest,
   })  : account = account ?? AccountService(),
         stores = stores ?? <String, ProgressStore>{},
         topics = topics ?? const <Topic>[];
@@ -41,11 +43,29 @@ class SettingsPage extends StatefulWidget {
   final Map<String, ProgressStore> stores;
   final List<Topic> topics;
 
+  /// 全局每日任务。根壳注入；未传时页面自行加载一份兜底。
+  final DailyQuest? dailyQuest;
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  DailyQuest? _quest;
+
+  @override
+  void initState() {
+    super.initState();
+    _quest = widget.dailyQuest;
+    if (_quest == null) _loadQuestFallback();
+  }
+
+  Future<void> _loadQuestFallback() async {
+    final quest = await DailyQuest.load();
+    if (!mounted) return;
+    setState(() => _quest = quest);
+  }
+
   /// 选出生年月。学龄档位由它推算，首页推算卡随档案变更自动刷新。
   Future<void> _pickBirth() async {
     final profile = widget.profile;
@@ -84,40 +104,6 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('已恢复为跟随推荐')));
-  }
-
-  Future<void> _confirmResetCareer() async {
-    final mastered = widget.store.masteredPoemIds.length;
-    if (mastered == 0) return;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text('重置生涯进度？', style: serif(18)),
-        content: Text(
-          '已掌握的 $mastered ${widget.topic.unit}${widget.topic.name}会重新进入生涯模式题库。\n'
-          '错题本和最高分不受影响。',
-          style: serif(14, color: AppColors.inkSoft),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('重置', style: TextStyle(color: AppColors.seal)),
-          ),
-        ],
-      ),
-    );
-
-    if (ok != true) return;
-    await widget.store.resetCareer();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('生涯进度已重置')));
   }
 
   /// 去登录/注册页。返回 true 表示登录成功，需要刷新账号区。
@@ -177,12 +163,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    // store 与 profile 都是 ChangeNotifier：重置进度、改出生年月后界面靠它们刷新。
+    // store / profile / 账号 / 每日任务都是 ChangeNotifier：改目标、改出生年月
+    // 后界面靠它们刷新。
     return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[
+      animation: Listenable.merge(<Listenable?>[
         widget.store,
         widget.profile,
         widget.account,
+        _quest,
       ]),
       builder: (context, _) => _buildPage(context),
     );
@@ -190,13 +178,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildPage(BuildContext context) {
     final store = widget.store;
-    final mastered = store.masteredPoemIds.length;
-    final total = widget.topic.entries.length;
     final profile = widget.profile;
     final account = widget.account;
+    final quest = _quest;
 
     // 分区 = 一张外卡（卡内标题 + 行分隔），窄屏顺序单列、宽屏两列并排
-    // （学龄+范围+账号 | 生涯+关于）。不再用悬浮的 RuleDivider 标题：
+    // （学龄+账号+关于 | 练习范围+每日任务）。不再用悬浮的 RuleDivider 标题：
     // 标题贴着它描述的行，分组边界由卡片描边自己表达。
     final birthSection = _SectionCard(
       title: '学龄',
@@ -300,52 +287,38 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     );
 
-    final careerSection = _SectionCard(
-      title: '生涯模式',
+    final dailySection = _SectionCard(
+      title: '每日任务',
       children: <Widget>[
         Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
             Expanded(
               child: Text(
-                '已掌握 $mastered / $total',
+                quest == null ? '每日目标' : '每日目标 ${quest.goal} 题',
                 style: serif(16, weight: FontWeight.w600, spacing: 1),
               ),
             ),
-            Text(
-              mastered == 0
-                  ? '暂无进度'
-                  : '${(mastered / total * 100).round()}%',
-              style: const TextStyle(fontSize: 12, color: AppColors.inkFaint),
+            _goalButton(
+              icon: Icons.remove,
+              tooltip: '减少 5 题',
+              onPressed: quest == null || quest.goal <= DailyQuest.minGoal
+                  ? null
+                  : () => quest.setGoal(quest.goal - DailyQuest.goalStep),
+            ),
+            const SizedBox(width: 8),
+            _goalButton(
+              icon: Icons.add,
+              tooltip: '增加 5 题',
+              onPressed: quest == null || quest.goal >= DailyQuest.maxGoal
+                  ? null
+                  : () => quest.setGoal(quest.goal + DailyQuest.goalStep),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: LinearProgressIndicator(
-            value: total == 0 ? 0 : mastered / total,
-            minHeight: 4,
-            backgroundColor: AppColors.line,
-            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.jade),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          '答对的${widget.topic.name}不再出现在生涯模式里。'
-          '全部通关后用这里重置，重新开始。',
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.inkSoft,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 14),
-        PrimaryButton(
-          label: '重置生涯进度',
-          icon: Icons.restart_alt,
-          filled: false,
-          onPressed: mastered == 0 ? null : _confirmResetCareer,
+        const SizedBox(height: 8),
+        const Text(
+          '每天答满目标题数视为打卡，所有科目合并计算，数独不计入。',
+          style: TextStyle(fontSize: 12, color: AppColors.inkSoft, height: 1.5),
         ),
       ],
     );
@@ -381,8 +354,8 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     );
 
-    // 宽屏两列按高度均衡分组（学龄+账号+关于 | 练习范围+生涯），
-    // 避免原「学龄+范围+账号 | 生涯+关于」左高右矮在右下留大空洞。
+    // 宽屏两列按高度均衡分组（学龄+账号+关于 | 练习范围+每日任务），
+    // 避免左高右矮在右下留大空洞。
     // 卡片组靠上排列，滚动只发生在卡片区，标题不受影响。
     final wideCards = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,7 +379,7 @@ class _SettingsPageState extends State<SettingsPage> {
             children: <Widget>[
               scopeSection,
               _sectionGap,
-              careerSection,
+              dailySection,
             ],
           ),
         ),
@@ -422,7 +395,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _sectionGap,
         accountSection,
         _sectionGap,
-        careerSection,
+        dailySection,
         _sectionGap,
         aboutSection,
       ],
@@ -457,6 +430,27 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   static const SizedBox _sectionGap = SizedBox(height: 16);
+
+  Widget _goalButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, size: 20),
+      color: AppColors.seal,
+      disabledColor: AppColors.disabledText,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        side: BorderSide(
+          color: onPressed == null ? AppColors.line : AppColors.lineStrong,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
 }
 
 /// 外卡分组：一张卡一个分区，卡内顶部是分区标题，下面是行分隔的内容。

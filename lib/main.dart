@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/account_service.dart';
+import 'data/daily_quest.dart';
 import 'data/grade.dart';
 import 'data/practice_scope.dart';
 import 'data/profile.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
     for (final t in kTopics) t.id: await ProgressStore.load(topicId: t.id),
   };
   final profile = await UserProfile.load();
+  final dailyQuest = await DailyQuest.load();
   final recommendation = recommendForBirth(profile.birthYear, profile.birthMonth);
   // 上次停留的科目现在可能已高于推算学龄（新增子科目后可能出现）：
   // 这种情况下落回第一个适龄科目，别让 App 一启动就停在置灰页上。
@@ -51,6 +53,7 @@ Future<void> main() async {
     stores: stores,
     initialProfile: profile,
     account: account,
+    dailyQuest: dailyQuest,
   ));
 }
 
@@ -65,6 +68,7 @@ class PoemQuizApp extends StatefulWidget {
     required this.stores,
     required this.initialProfile,
     required this.account,
+    required this.dailyQuest,
   });
 
   final Topic initialTopic;
@@ -73,6 +77,9 @@ class PoemQuizApp extends StatefulWidget {
 
   /// 账号会话。未登录时也是同一个实例，登录/登出后由它通知界面刷新。
   final AccountService account;
+
+  /// 全局每日任务（打卡）。首页与设置页共用同一份。
+  final DailyQuest dailyQuest;
 
   @override
   State<PoemQuizApp> createState() => _PoemQuizAppState();
@@ -115,6 +122,7 @@ class _PoemQuizAppState extends State<PoemQuizApp> {
         account: widget.account,
         stores: widget.stores,
         topics: kTopics,
+        dailyQuest: widget.dailyQuest,
         onSwitchTopic: switchTopic,
       ),
     );

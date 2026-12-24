@@ -47,9 +47,10 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 | `lib/data/grade.dart` | 学龄档位 + `gradeForBirth()` 推算 + **题池加权** `cumulativeWeights()` / `rangeWeights()` / `fullCurriculumWeights()`；`ReviewMode`（off / standard 1/3 / reinforced 1/2） |
 | `lib/data/profile.dart` | 全局个人档案 `UserProfile`：出生年月存裸键（不带科目前缀），学龄由它推算 |
 | `lib/data/quiz_engine.dart` | 出题：32 类题型 + 干扰项选取 + 填空挖空；`poems` 为必填参数 |
+| `lib/data/daily_quest.dart` | 全局每日任务（打卡）：当日答题数累计、每日目标（可在设置页改，默认 10）、跨零点重置；全局裸键 `daily_quest` / `daily_goal`，不进科目存档与云快照 |
 | `lib/data/sudoku.dart` | 数独：五档难度（一星~五星，逐级解锁）+ 固定终盘合法置换 + 挖空（每挖一格校验唯一解）；支持 4×4 与 9×9 |
 | `lib/data/quiz_session.dart` | 一局状态：进度、计分 |
-| `lib/data/progress_store.dart` | 存档：SharedPreferences + JSON 字符串，**按科目分键** `<topicId>_<字段>`；`practicedEntryIds`（已练覆盖度，含答错）与 `masteredPoemIds`（答对过）是两回事 |
+| `lib/data/progress_store.dart` | 存档：SharedPreferences + JSON 字符串，**按科目分键** `<topicId>_<字段>`；`practicedEntryIds`（已练覆盖度，含答错）与 `masteredPoemIds`（仅学习页手动标记）是两回事 |
 | `lib/data/update_service.dart` | 检查更新：单一来源 OSS CDN（`manifestUrl`） |
 | `lib/data/account_service.dart` | 账号与云存档唯一的 HTTP + 凭据入口：token 存取、Bearer 鉴权、`If-Match` 版本号、401 自动登出、429 友好提示；用 `ApiTransport` 窄接口发包便于测试注入 |
 | `lib/models/` | `Poem` / `Question` 数据结构；`QuestionKind` 32 类题型（诗词 6 / 拼音 2 / 数学 5 / 成语 4 / 文学常识 1 / 歇后语 1 / 错别字 1 / 文言 1 / 词语 2 / 英语 7 / 拼读 2） |
@@ -57,10 +58,11 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 | `lib/widgets/adaptive.dart` | 断点（600/840）+ `ContentFrame` 限宽容器，平板适配的唯一入口 |
 | `lib/widgets/english_art.dart` | 英语内置矢量插图（`EnglishArt`），不引外部图片资源 |
 | `lib/theme/app_theme.dart`、`lib/widgets/common.dart` | 宣纸 + 墨 + 朱印视觉体系；`AppColors` 全部色值 |
-| `test/quiz_engine_test.dart` | 题库完整性、出题正确性、计分、学龄题池与加权、生涯模式 |
+| `test/quiz_engine_test.dart` | 题库完整性、出题正确性、计分、学龄题池与加权、排除已掌握条目 |
 | `test/grade_test.dart` | 出生年月 → 学龄档位推算规则（入学分界、学年跨年、拓展档兜底） |
 | `test/practice_scope_test.dart` | 范围/策略解析、题池权重、选项数与题型配比 |
-| `test/progress_store_test.dart` | 存档键隔离、范围与策略持久化、生涯与错题本 |
+| `test/progress_store_test.dart` | 存档键隔离、范围与策略持久化、已练覆盖度与错题本 |
+| `test/daily_quest_test.dart` | 每日任务（打卡）：当日累计、跨日清零、目标夹取与落盘 |
 | `test/layout_test.dart` | 三种窗口宽度下的渲染与横屏分栏（布局改动必跑） |
 | `test/pinyin_test.dart` | 拼音题库完整性、声调标注、分年级题池、两种拼音题型 |
 | `test/math_test.dart` | 数学题库、算式解析、五种算式题型（含逆向与情境）、评语与摘要格式 |
@@ -79,7 +81,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - 页面一律从 `Topic` 取数，**不再直接引用 `kPoems`**。`kPoems` 只应出现在 `topics.dart` 的科目定义里。
 - **科目切换入口是首页顶部的两层 `_TopicTabs`**，不是设置页：一级遍历 `kSubjectGroups`（语文 / 数学 / 英语三组），二级遍历当前组内的科目，文案用 `Topic.displayTabLabel`（即 `tabLabel ?? name`），仅当组内科目数 > 1 时渲染（当前语文 8 科与英语 2 科触发）。**语文有 8 个子科目，二级用块状方格**（`_TopicChip` + `Wrap`）而不是等分 tab：窄屏四列两行、44dp 高，宽屏 48dp——一行等分每格只剩约 40dp 读不清。**数独不在 tab 行**，走标题区的「玩数独」独立入口；数独首页的一级 tab 不渲染，标题区同位置有「去学习」chip（回 `_HomePageState._lastSubjectId` 记的上个学科）——它是数独唯一的切科出口，别删。每组记住上次选中的子科目（`_HomePageState._lastSubTopic` 内存 Map，不落盘）。切换只换根壳里的 `_topic` / `_store` 指针——启动时所有科目的 `ProgressStore` 已一次读齐，切换路径上没有磁盘 IO。
 - 新增科目 = 在 `topics.dart` 加一个 `Topic`：给 `id`（存储键前缀）、`group`（学科组 id，语文填 `'chinese'`）、`tabLabel`（二级块两字短名）、`entries`、`groupOf`（学习页分组维度）、`metaOf`（列表副标题）、`kinds`（本科目能出的题型）、`tagline`/`intro`（首页文案）、`unit`/`searchHint` 等文案。`seal` 仍是必填构造参数（填个两行字应付即可），但**不要给 `accent`/`accentSoft`/`seal` 接 UI**——字段保留兼容，界面已统一朱红。
-- **题型随科目走，不随玩法走**：`Topic.kinds` 决定本科目能出哪些题型，`buildSession` 不传 `kinds` 时自动取科目题型，不会跨科目混题。玩法只决定题数与是否用错题本/生涯。
+- **题型随科目走**：`Topic.kinds` 决定本科目能出哪些题型，`buildSession` 不传 `kinds` 时自动取科目题型，不会跨科目混题。首页已无玩法选择（2026-12-24 删三张玩法卡）：统一每局 10 题，所有科目答题都计入全局每日任务。
 - **学龄分档**：诗词、拼音、数学、成语、文学常识、歇后语、错别字、文言实词、词语、英语、拼读都按学龄分档，`buildSession` 的 `grade` 必填。拼音的年级不是「几年级学拼音」（拼音集中在一上教完），而是**题目难度分档**：一年级声韵母与拼读、二年级复韵母与轻声、三年级平翘舌与前后鼻音、四年级易错声韵母、五六年级多音字与进阶易错音。
 - **学龄由出生年月推算，不是用户选择的**（2026-11-19 改）：`gradeForBirth(birthYear, birthMonth)` 按 9 月 1 日入学分界推出在读年级，九年级以上与未入学都落拓展档。出生年月存 `UserProfile`（裸键 `birth_year` / `birth_month`，全局一份，不属于任何科目），设置页修改。**首页没有 `_GradeCard` 了**——推算结果只作为练习范围的默认值。
 - **练习范围与难度策略是两个正交维度**（2026-11-20 改）：`PracticeScope` 决定「出哪些年级的条目」（跟随推荐 / 指定年级 / 年级区间 / 教材全覆盖 / 仅拓展 / 全库），`ChallengeTier` 决定「怎么考」（轻松 / 标准 / 挑战，三档均为 A、B、C、D 四个选项；轻松多认读 / 挑战多回忆）。两者按科目存在 `ProgressStore` 的 `practice_scope` / `challenge_tier` 键，由 `resolvePracticePlan()` 解析成 `PracticePlan`（`weights` + `optionCount` + `kindWeights` + 干扰项偏好），再喂给 `QuizEngine.generate`。**不要在 UI 里重算计划**，首页只调 `resolvePracticePlan()`。
@@ -93,7 +95,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - **数学思维题条目与普通算式互斥出题**（2026-11-26 思维拓展题 T2）：逆向填空（`kMathReverseGroup`，86 条，题面如「7 − 4 = □ + 3」）与情境应用（`kMathWordGroup`，36 条，一句话情境）只由 `mathReverse` / `mathWord` 出题；`_mathResult` / `_mathBlank` / `_mathCompare` 用 `_isThinkingEntry()` 守卫把这两组条目排除——它们的 `lines` 首行是题面（题面里写着答案或情境），混进普通算式题等于念答案送分。两个铁律：① **`title`/`author` 必须存不含 □ 的验算式与它的得数**（全题库共用「author = 算式结果」约定，不为思维题开口子），□ 的解由引擎 `_solveReverse()` 从题面方程反解（□ 在哪侧都行，已知侧可以是单独数字）；② 情境条目的 `lines` 首行是一句话情境（≤30 字，不写「=」与运算符），思路行在 `lines.last`——`MathExpr.hintOf` 取 `last` 就是为此。改生成器后 `test/math_test.dart` 有解唯一性（0~20 穷举）与题面泄题用例钉着。
 - **展示文案全走科目**：`nameOf` / `summaryOf` / `detailOf` / `summaryFromId` / `marks` 都是可选钩子，页面一律调 `displayNameOf()` / `displaySummaryOf()` / `displayDetailOf()` / `summaryOfId()` / `markFor()`，不要自己拼书名号或写死评语。诗词是「《静夜思》」与「唐 · 李白《静夜思》」，拼音是「重」与「重 · zhòng」，数学是「3 + 4」与「3 + 4 = 7」，成语是「一心一意」与「一心一意 · yì xīn yí yì」。
 - `Topic` 的条目暂复用 `Poem`：`title` 当条目名，`author` 当副信息，`dynasty` 当分组值，`lines` 当正文。字段真的不够用时再建新类型，不提前抽象。
-- **棋盘玩法科目（数独）**：`Topic.mode = TopicMode.sudoku`，`entries` 与 `kinds` 为空。盘面由 `Sudoku.open(difficulty)` 按难度档现生成，不走 `QuizEngine`。这类科目 `graded` 恒为 true（空题库推导），首页把练习范围卡换成**难度关卡列表**（一星~五星），并隐藏玩法卡、学习模式与错题本——它们都建立在题库之上。新增棋盘类玩法时复用 `TopicMode` 与首页的 `isBoardGame` 分支，不要再往题库抽象里塞。
+- **棋盘玩法科目（数独）**：`Topic.mode = TopicMode.sudoku`，`entries` 与 `kinds` 为空。盘面由 `Sudoku.open(difficulty)` 按难度档现生成，不走 `QuizEngine`。这类科目 `graded` 恒为 true（空题库推导），首页把练习范围卡换成**难度关卡列表**（一星~五星），并隐藏今日任务卡、学习模式与错题本——它们都建立在题库之上（数独也不算每日任务打卡）。新增棋盘类玩法时复用 `TopicMode` 与首页的 `isBoardGame` 分支，不要再往题库抽象里塞。
 - **数独与年级无关，靠逐级解锁推进**：`SudokuDifficulty` 五档，一星恒开，其余档要上一档完成 `unlockAfter` 局才开（3/3/4/4）。一星是 **4×4** 小盘面，其余为 9×9。完成数存 `ProgressStore.stageCleared`（键是枚举名 `one`~`five`），走 `recordSudokuClear()`，**不写最高分/正确率**——数独没有对错率，混进问答科目的统计会互相干扰。另有 `stageBestSeconds` 记录单局最快用时。解锁门槛与判据都在 `SudokuDifficulty.unlockedBy()` 里，首页与页面都只调它，不要在 UI 里重算。
 - **数独盘面必须唯一解**：`lib/data/sudoku.dart` 挖空时每挖一格都跑一次回溯计数（上限 2），不唯一就补回去。`test/sudoku_test.dart` 会独立重算解数校验。改挖空策略后必须重跑该用例——运行时校验是与终盘逐格比对（`sudoku_page.dart` 的 `_validate`），多解盘面会让另一种正确填法被判成错格。
 - **数独平时不提示对错**（2026-11-22 改）：无实时红字冲突、数字键不显示剩余数——实时提示等于逐格报答案。填满最后一格才统一校验：全对结算，有错把错格标红（SnackBar 提示），改对红格自动再校验，**没有显式提交按钮，填满即校验**。顶栏「错 N」是当前红格数，不实时计每步错填；结算弹窗的「填错 N 次」才按总账。不要加回实时提示或剩余计数。
@@ -137,11 +139,18 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
   - 新增音频（30 条短语句子 + 39 条数字/时刻 + 74 条拼读例词）尚未生成：需用 `python -I tool/gen_english.py --audio`（API Key 走 stdin）生成并 ASR 校验后上传 OSS `shi-private/en/v2/`。
 - **模拟器验证要临时改 ABI**：`android/app/build.gradle.kts` 的 `abiFilters` 只有 `arm64-v8a`，`gradle.properties` 的 `disable-abi-filtering=true` 会覆盖它。在 x86_64 模拟器上验证要先临时改成 `listOf("arm64-v8a", "x86_64")` 且把 `disable-abi-filtering` 设为 false，验完**必须改回来**（否则 release 包会变 48MB）。
 
+## 每日任务（打卡）
+
+- **首页已无玩法选择**（2026-12-24）：原「快问快答 / 错题重练 / 生涯模式」三张卡全部删除（错题重练原先只是错题优先前 3 题的排序提示、答对清错题本本来就在所有模式生效；生涯模式与未练优先、英语 3 级掌握度口径重叠）。现在只有一个「开始答题」，每局固定 10 题，按当前科目范围 + 难度策略 + 未练优先出题；错题本照常记录与展示，学习页「标记为已掌握」照常写 `masteredPoemIds`。
+- **每日任务**（`lib/data/daily_quest.dart`，全局 `DailyQuest extends ChangeNotifier`）：所有科目答题结算后累计当日答题数（`recordAnswered(answered)`），达到目标（默认 10，设置页 5~50 步进 5）即「今日已打卡」。数独不计入；不做连续天数。
+- 存全局裸键 `daily_quest`（JSON `{date, done}`）/ `daily_goal`，与 `UserProfile` 同层，**不放进按科目的 `ProgressStore`，也不进云同步快照**；跨零点按本地日期自动清零（目标保留）。
+- 根壳 `main.dart` 加载一份 `DailyQuest` 同时传给首页与设置页（同一实例）；首页未注入时自行加载兜底（测试页）。首页今日任务卡显示 `done / goal 题` 进度条与打卡标记，结算页明细卡显示今日任务进度。
+
 ## 启动前状态
 
 `main.dart` 是**有状态根壳**：启动时读 `last_topic`（SharedPreferences 里的裸键，不带科目前缀）决定默认科目，**一次把 `kTopics` 里所有科目的 `ProgressStore` 读齐**，再 `await UserProfile.load()` 后 `runApp`。切换科目时根壳只换 `_topic` / `_store` 指针并 `setState`，`last_topic` 后台 fire-and-forget 写入。
 
-**不再用 `ValueKey(topic.id)` 强制整树重建**——那会让切换卡顿。`HomePage` 在 `didUpdateWidget` 里自行同步引擎、难度档、练习范围、难度策略与玩法。
+**不再用 `ValueKey(topic.id)` 强制整树重建**——那会让切换卡顿。`HomePage` 在 `didUpdateWidget` 里自行同步引擎、难度档、练习范围与难度策略。
 
 `ProgressStore`、`UserProfile` 和 `Topic` 通过构造函数一路传给页面，页面用 `setState` + `AnimatedBuilder(animation: store)` 刷新，**没有 Provider/Riverpod/GetX**，不要为此引入状态管理库。
 
@@ -157,7 +166,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 ## 数据与算法约束（改代码前必读）
 
 - **`Poem.lines` 按「句」拆分，标点留在句尾**。接句题靠 `lines[i]` → `lines[i+1]` 定位，合并或去标点会直接破坏出题。
-- `Poem.id = '朝代|作者|标题'`，是错题本和生涯进度的唯一键。**新增条目必须保证三元组唯一**（`test` 里有 id 唯一性用例）。
+- `Poem.id = '朝代|作者|标题'`，是错题本、已练覆盖度与学习页手动「已掌握」标记的唯一键。**新增条目必须保证三元组唯一**（`test` 里有 id 唯一性用例）。
 - `grade`：1~9 对应一年级~九年级（成都现行统编版教材），**0 = 拓展**（教材未收的课外名篇与高中篇目），默认 0。漏标时宁可落进拓展档，也不混进低年级题池。
 - 题池**累加 + 加权**，实现在 `grade.dart`：选 N 年级时池为 1..N，本年级权重 1、低一档 1/3、再低 1/9（`ReviewMode.standard`）；`reinforced` 改用 1/2，`off` 只留目标年级。衰减取 1/3 而非 1/2，是因为低年级条目本来就多（一年级 12 首对六年级累计 76 首），1/2 会让低年级题反超本年级。拓展档不参与年级累加，按顶层权重的 1/3 叠加。
 - 诗词年级分布：一 12 / 二 11 / 三 13 / 四 12 / 五 15 / 六 12 / 七 8 / 八 7 / 九 5 / 拓展 18。单年级池小是正常的，一局题数自适应（`total` 取实际题数）。
@@ -209,7 +218,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - **应用名「拾」**（2026-11-20 由「日知」改）：`android:label`、`MaterialApp.title`、设置页版本前缀、`pubspec.yaml` description 四处要同步。包名 `com.lyu.poem_quiz` 与仓库名 `poem_quiz` 未改。
 - **图标由 `tool/gen_icon.py` 生成，改图标重跑脚本而不是手改 png**。`CHAR = "拾"` 是唯一的字面变量，换名字只改这一处。脚本同时产出：旧式 `ic_launcher.png` / `ic_launcher_round.png` 五档，以及自适应图标（`mipmap-anydpi-v26/` + `ic_launcher_foreground.png` + `drawable/ic_launcher_background.xml`）。**自适应前景必须按 66dp 安全圆的内接正方形算字号**（`s*33/108/√2`），按画布比例直接铺会让圆形蒙版切掉字角。
 - 字号仍硬编码（`serif(32)` 之类），**不做随窗口等比缩放**；响应式用于「限宽、分栏与各页的宽屏布局」，宽屏档的放大字号（题干 34pt、提示 19pt 等）是写死的固定值，不是缩放系数。
-- **平板适配**（2026-11-22 重设计）：断点集中在 `lib/widgets/adaptive.dart`（compact <600 / medium 600~839 / expanded ≥840）。窄屏一律单列 + `ContentFrame` 限宽居中；宽屏各页有专属布局——答题页双栏舞台（题干左栏垂直居中、选项右栏居中、反馈卡+主按钮收右栏底部走 AnimatedSize，判题前后题干纹丝不动）、首页标题页签钉顶+玩法簇垂直居中（超高竖屏切 roomy 变体放大玩法卡）、学习页/错题本双列分摊、设置/结算双栏、数独关卡一行横排+盘面 560dp。题干卡的提示语（「出自哪一首诗？」）是 16/19pt 墨色加粗正文，不是辅助小字——拼音/英语题干只有一个字或一个词，提示语是孩子唯一能读懂的任务说明；算式题 focus 里的 □ 由 `_plainFocus` 渲染成写字格，不是纯字符。新增页面：窄屏套 `ContentFrame` 即可，宽屏要专门排布局，且 **AdaptiveBuilder 必须放在 ContentFrame 外侧**（内侧量到的是限宽减边距后的宽度，会把 840+ 的窗口误判成 medium）。三个渲染坑：含 `LayoutBuilder` 的子树不能进 `IntrinsicHeight`（用 `ConstrainedBox(minHeight)`+`Center` 模式居中）；松约束里的 `Row(crossAxisAlignment: stretch)` 必须包 `IntrinsicHeight`；宽屏首页的主区域不要用 scroll 包 Expanded。
+- **平板适配**（2026-11-22 重设计）：断点集中在 `lib/widgets/adaptive.dart`（compact <600 / medium 600~839 / expanded ≥840）。窄屏一律单列 + `ContentFrame` 限宽居中；宽屏各页有专属布局——答题页双栏舞台（题干左栏垂直居中、选项右栏居中、反馈卡+主按钮收右栏底部走 AnimatedSize，判题前后题干纹丝不动）、首页标题页签钉顶+玩法簇垂直居中（超高竖屏切 roomy 变体放大今日任务卡）、学习页/错题本双列分摊、设置/结算双栏、数独关卡一行横排+盘面 560dp。题干卡的提示语（「出自哪一首诗？」）是 16/19pt 墨色加粗正文，不是辅助小字——拼音/英语题干只有一个字或一个词，提示语是孩子唯一能读懂的任务说明；算式题 focus 里的 □ 由 `_plainFocus` 渲染成写字格，不是纯字符。新增页面：窄屏套 `ContentFrame` 即可，宽屏要专门排布局，且 **AdaptiveBuilder 必须放在 ContentFrame 外侧**（内侧量到的是限宽减边距后的宽度，会把 840+ 的窗口误判成 medium）。三个渲染坑：含 `LayoutBuilder` 的子树不能进 `IntrinsicHeight`（用 `ConstrainedBox(minHeight)`+`Center` 模式居中）；松约束里的 `Row(crossAxisAlignment: stretch)` 必须包 `IntrinsicHeight`；宽屏首页的主区域不要用 scroll 包 Expanded。
 - 方向锁在平板上**无效**：`targetSdk = 36`，Android 16 对 smallestWidth ≥600dp 的设备忽略 `screenOrientation`。横竖屏必须靠真布局适配，不要试图用 manifest 锁方向。
 - 触控目标保持 ≥48dp，**不要用 `VisualDensity.compact`**（会把 48 压到 40）。
 - `kSerifFallback` 依赖设备上的思源/宋体字体；Android 上一般能命中 Noto Serif CJK，缺失时会退到系统默认衬线。内容正文用内置 `WenKai`（霞鹜文楷子集），拉丁部分是单层 ɑ/ɡ，与教材拼音一致。
@@ -223,7 +232,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - **共享组件**：`InkCard` / `PrimaryButton` / `KeyValueRow`（标签左值右、值列 `Expanded` 可换行）在 `lib/widgets/common.dart`；学习页与错题本的条目卡共用 `EntryTile`（整卡点按展开，动作是展开区里的 `TileAction` 文字按钮，不放无文字图标）。
 - **数独 9×9 手机是「总览 → 放大填格」两步交互**（2026-11-28）：总览态整盘 + 引导文案、没有键盘；点任意格进入放大态，渲染单宫 3×3（每格 ≥48dp），键盘在放大态出现；放大哪一宫由选中格推导，撤销挪动选中格时视图自动跟跳。**不要回退成单屏小格直接填**——360dp 手机单格只有 36~41dp，低于触控底线且 TalkBack 点不准。4×4 与平板维持整盘直填。
 - `AppColors` 里仍有科目色（`pinyin` 青 / `math` 赭 / `sudoku` 靛 / `chengyu` 绛紫 / `english` 靛青），以及 `Topic.accent` / `Topic.accentSoft` / `Topic.seal` 字段。**这些当前不接 UI**，保留兼容；新增科目不用管它们。
-- **首页整页不滚动**：窄屏 `Column + Expanded + Spacer`，玩法是横排三个紧凑 `_ModeChip`（约 68dp）；宽屏标题与页签钉顶、玩法簇整体垂直居中（`_wideHomeBody`，玩法簇内部才允许滚动），超高竖屏切 roomy 变体。没有「关卡/练习范围/玩法」分隔标题。加区块前先确认整页放得下，优先压缩而不是改成滚动。
+- **首页整页不滚动**：窄屏 `Column + Expanded + Spacer`，范围卡下方是一张紧凑的今日任务卡（`_DailyTaskCard`，答满显示「已打卡」）；宽屏标题与页签钉顶、玩法簇整体垂直居中（`_wideHomeBody`，玩法簇内部才允许滚动），超高竖屏切 roomy 变体。没有「关卡/练习范围/每日任务」分隔标题。加区块前先确认整页放得下，优先压缩而不是改成滚动。
 - 首页右上角是书本图标 `Icons.auto_stories_outlined`，不再有印章文案。
 
 ## 迭代与交付门禁

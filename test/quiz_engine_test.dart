@@ -386,7 +386,7 @@ void main() {
     });
   });
 
-  group('生涯模式', () {
+  group('排除已掌握条目（excludePoemIds）', () {
     test('已掌握的诗完全不出现', () {
       final engine = engineWithSeed(43);
       // 掌握前 30 首，剩下可出题的诗不应包含它们。
@@ -407,14 +407,13 @@ void main() {
       expect(engine.generate(count: 10, excludePoemIds: all, gradeWeights: GradeLevel.g9.weights), isEmpty);
     });
 
-    test('生涯模式答对的诗进入 clearedPoemIds', () {
+    test('答对的题目记入 clearedPoemIds', () {
       final engine = engineWithSeed(53);
       final s = buildSession(
         engine: engine,
         topic: kPoetryTopic,
         count: 3,
         grade: GradeLevel.g5,
-        careerMode: true,
       );
       final answeredIds = <String>[];
       for (var i = 0; i < 3; i++) {
@@ -423,7 +422,6 @@ void main() {
         if (!s.finished) s.advance();
       }
       expect(s.clearedPoemIds.toSet(), answeredIds.toSet());
-      expect(s.careerMode, isTrue);
     });
   });
 

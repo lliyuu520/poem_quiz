@@ -15,7 +15,6 @@ class QuizSession extends ChangeNotifier {
     required this.total,
     required this.topic,
     required this.plan,
-    required this.careerMode,
   });
 
   final List<Question> questions;
@@ -29,9 +28,6 @@ class QuizSession extends ChangeNotifier {
   /// 本局的练习计划（范围 + 难度策略）。结算页用它显示范围与难度。
   final PracticePlan plan;
 
-  /// 生涯模式：答对的诗会被记为已掌握，之后不再出题。
-  final bool careerMode;
-
   /// 本局题目的条目 id（含答错的），供调用方累计「已练」覆盖度。
   late final List<String> practicedPoemIds =
       questions.map((q) => q.poem.id).toList();
@@ -43,7 +39,7 @@ class QuizSession extends ChangeNotifier {
   /// 已答错的诗词 id，用于写入错题本。
   final List<String> wrongPoemIds = <String>[];
 
-  /// 已答对的诗词 id，用于从错题本移出 / 记为已掌握。
+  /// 已答对的诗词 id，用于从错题本移出 / 升级掌握度。
   final List<String> clearedPoemIds = <String>[];
 
   bool finished = false;
@@ -103,7 +99,6 @@ QuizSession buildSession({
   Set<String> excludePoemIds = const <String>{},
   Set<String> practicedIds = const <String>{},
   Set<String> masteredIds = const <String>{},
-  bool careerMode = false,
   Random? random,
 }) {
   final effectivePlan = plan ??
@@ -145,6 +140,5 @@ QuizSession buildSession({
     total: questions.length,
     topic: topic,
     plan: effectivePlan,
-    careerMode: careerMode,
   );
 }

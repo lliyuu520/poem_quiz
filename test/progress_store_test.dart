@@ -19,8 +19,8 @@ void main() {
         correct: 8,
         wrongIds: const <String>['唐|李白|静夜思'],
         clearedIds: const <String>['唐|李白|望庐山瀑布'],
-        careerMode: true,
       );
+      await poetry.markMastered('唐|李白|望庐山瀑布');
 
       final other = await ProgressStore.load(topicId: 'pinyin');
       expect(other.bestScore, 0, reason: '拼音科目不应看到诗词的最高分');
@@ -65,7 +65,7 @@ void main() {
       expect(store.practicedEntryIds, hasLength(2));
       expect(store.practicedEntryIds, contains('唐|李白|静夜思'));
 
-      // 与「已掌握」是两回事：只有答对的那条进了生涯。
+      // 与「已掌握」是两回事：答题只记「练过」，不自动写入手动掌握标记。
       expect(store.masteredPoemIds, isEmpty);
     });
 
@@ -95,68 +95,6 @@ void main() {
           reason: '已练覆盖度应落盘');
     });
 
-    test('已练不影响生涯重置；重置生涯后已练保留', () async {
-      final store = await ProgressStore.load(topicId: 'poetry');
-      await store.recordSession(
-        score: 2,
-        answered: 2,
-        correct: 2,
-        wrongIds: const <String>[],
-        clearedIds: const <String>['唐|李白|静夜思', '唐|杜甫|春望'],
-        practicedIds: const <String>['唐|李白|静夜思', '唐|杜甫|春望'],
-        careerMode: true,
-      );
-      expect(store.masteredPoemIds, hasLength(2));
-      expect(store.practicedEntryIds, hasLength(2));
-
-      await store.resetCareer();
-      // 生涯重置只清「答对过」，不清「见过」——覆盖度是历史事实。
-      expect(store.masteredPoemIds, isEmpty);
-      expect(store.practicedEntryIds, hasLength(2));
-    });
-  });
-
-  group('重置生涯', () {
-    test('重置后已掌握清空，其他统计保留', () async {
-      final store = await ProgressStore.load(topicId: 'poetry');
-      await store.recordSession(
-        score: 900,
-        answered: 10,
-        correct: 9,
-        wrongIds: const <String>['唐|李白|静夜思'],
-        clearedIds: const <String>['唐|杜甫|春望', '唐|李白|早发白帝城'],
-        careerMode: true,
-      );
-      expect(store.masteredPoemIds.length, 2);
-
-      await store.resetCareer();
-
-      expect(store.masteredPoemIds, isEmpty, reason: '生涯进度应清空');
-      expect(store.bestScore, 900, reason: '最高分不应受重置影响');
-      expect(store.wrongPoemIds, contains('唐|李白|静夜思'), reason: '错题本不应受重置影响');
-
-      // 重置要落盘，重新加载后仍是空。
-      final reloaded = await ProgressStore.load(topicId: 'poetry');
-      expect(reloaded.masteredPoemIds, isEmpty);
-      expect(reloaded.bestScore, 900);
-    });
-
-    test('重置后原本被排除的条目重新可出题', () async {
-      final store = await ProgressStore.load(topicId: 'poetry');
-      final allIds = kPoetryTopic.entries.map((e) => e.id).toList();
-      await store.recordSession(
-        score: 0,
-        answered: allIds.length,
-        correct: allIds.length,
-        wrongIds: const <String>[],
-        clearedIds: allIds,
-        careerMode: true,
-      );
-      expect(store.masteredPoemIds.length, allIds.length);
-
-      await store.resetCareer();
-      expect(store.masteredPoemIds, isEmpty);
-    });
   });
 
   group('云存档 JSON 序列化', () {
@@ -169,8 +107,8 @@ void main() {
         wrongIds: const <String>['唐|李白|静夜思', '唐|杜甫|春望'],
         clearedIds: const <String>['宋|苏轼|水调歌头'],
         practicedIds: const <String>['唐|李白|静夜思', '唐|杜甫|春望', '宋|苏轼|水调歌头'],
-        careerMode: true,
       );
+      await store.markMastered('宋|苏轼|水调歌头');
       await store.setPracticeScope(PracticeScope.grade(3));
       await store.setChallengeTier(ChallengeTier.challenge);
       await store.recordSudokuClear(stage: 'one', seconds: 42);
@@ -331,19 +269,6 @@ void main() {
       expect(restored.masteredEntryIds, contains(id));
     });
 
-    test('重置生涯同时清空掌握度', () async {
-      final store = await ProgressStore.load(topicId: 'english');
-      await store.recordSession(
-        score: 1,
-        answered: 1,
-        correct: 1,
-        wrongIds: const <String>[],
-        clearedIds: const <String>['动物|猫|cat'],
-      );
-      expect(store.masteryLevels, isNotEmpty);
-      await store.resetCareer();
-      expect(store.masteryLevels, isEmpty);
-    });
   });
 
   group('科目定义', () {

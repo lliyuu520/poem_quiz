@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show BoxHitTestResult, BoxParentData, RenderObjectWithChildMixin;
 
+import '../data/daily_quest.dart';
 import '../data/english_answer.dart';
 import '../data/english_audio.dart';
 import '../data/pinyin_audio.dart';
@@ -25,6 +26,7 @@ class QuizPage extends StatefulWidget {
     required this.session,
     required this.onFinish,
     this.store,
+    this.dailyQuest,
   });
 
   final QuizSession session;
@@ -32,6 +34,9 @@ class QuizPage extends StatefulWidget {
 
   /// 传给结算页用来显示「已练 N / 总 M」。为 null 时结算页不显示这一行。
   final ProgressStore? store;
+
+  /// 传给结算页显示今日任务进度；为 null 时不显示这一行。
+  final DailyQuest? dailyQuest;
 
   @override
   State<QuizPage> createState() => _QuizPageState();
@@ -169,7 +174,11 @@ class _QuizPageState extends State<QuizPage> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => ResultPage(session: widget.session, store: widget.store),
+        builder: (_) => ResultPage(
+          session: widget.session,
+          store: widget.store,
+          dailyQuest: widget.dailyQuest,
+        ),
       ),
     );
   }

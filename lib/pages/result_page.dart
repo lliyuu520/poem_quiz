@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/daily_quest.dart';
 import '../data/progress_store.dart';
 import '../data/quiz_session.dart';
 import '../data/topic.dart';
@@ -9,13 +10,21 @@ import '../widgets/common.dart';
 
 /// 结算页：分数、正确率、错题清单。
 class ResultPage extends StatelessWidget {
-  const ResultPage({super.key, required this.session, this.store});
+  const ResultPage({
+    super.key,
+    required this.session,
+    this.store,
+    this.dailyQuest,
+  });
 
   final QuizSession session;
 
   /// 用来显示「本范围已练 N / 总 M」。为 null 时不显示这一行
   /// （测试与不关心进度的调用方可以省略）。
   final ProgressStore? store;
+
+  /// 用来显示今日任务进度；为 null 时不显示这一行。
+  final DailyQuest? dailyQuest;
 
   @override
   Widget build(BuildContext context) {
@@ -246,14 +255,13 @@ class ResultPage extends StatelessWidget {
             const SizedBox(height: 12),
             KeyValueRow(label: '已练进度', value: coverage),
           ],
-          if (session.careerMode) ...<Widget>[
+          if (dailyQuest != null) ...<Widget>[
             const SizedBox(height: 12),
             KeyValueRow(
-              label: '生涯推进',
-              value: session.clearedPoemIds.isEmpty
-                  ? '本局无新增'
-                  : '新增掌握 ${session.clearedPoemIds.length} '
-                        '${session.topic.unit}',
+              label: '今日任务',
+              value: dailyQuest!.checkedIn
+                  ? '${dailyQuest!.done} / ${dailyQuest!.goal} 题 · 已打卡'
+                  : '${dailyQuest!.done} / ${dailyQuest!.goal} 题',
             ),
           ],
         ],

@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poem_quiz/data/account_service.dart';
+import 'package:poem_quiz/data/daily_quest.dart';
 import 'package:poem_quiz/data/grade.dart';
 import 'package:poem_quiz/data/practice_scope.dart';
 import 'package:poem_quiz/data/profile.dart';
@@ -13,6 +14,7 @@ import 'package:poem_quiz/data/quiz_session.dart';
 import 'package:poem_quiz/data/topic.dart';
 import 'package:poem_quiz/data/topics.dart';
 import 'package:poem_quiz/pages/home_page.dart';
+import 'package:poem_quiz/pages/quiz_page.dart';
 import 'package:poem_quiz/pages/result_page.dart';
 import 'package:poem_quiz/pages/settings_page.dart';
 import 'package:poem_quiz/pages/study_page.dart';
@@ -182,10 +184,13 @@ void main() {
       expect(find.text('学习模式'), findsOneWidget);
       expect(find.text('错题本'), findsOneWidget);
       final startY = tester.getTopLeft(find.text('开始答题')).dy;
-      final modeY = tester.getTopLeft(find.text('快问快答')).dy;
+      final modeY = tester.getTopLeft(find.text('今日任务')).dy;
       final studyY = tester.getTopLeft(find.text('学习模式')).dy;
       expect(startY, greaterThan(modeY));
       expect(studyY, greaterThan(startY));
+      expect(find.text('快问快答'), findsNothing, reason: '三张玩法卡已移除');
+      expect(find.text('错题重练'), findsNothing);
+      expect(find.text('生涯模式'), findsNothing);
       expect(tester.getBottomLeft(find.text('学习模式')).dy, lessThan(800));
       expect(tester.takeException(), isNull);
 
@@ -233,6 +238,85 @@ void main() {
       );
       expect(find.text('高于当前学龄'), findsNothing);
       expect(find.text('开始答题'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('今日任务卡显示进度，答满即标记已打卡', (tester) async {
+      final store = await ProgressStore.load(topicId: kPoetryTopic.id);
+      final profile = await UserProfile.load();
+      final quest = await DailyQuest.load();
+      await pumpAt(
+        tester,
+        HomePage(
+          store: store,
+          topic: kPoetryTopic,
+          profile: profile,
+          dailyQuest: quest,
+          onSwitchTopic: (_) {},
+        ),
+      );
+      expect(find.text('今日任务'), findsOneWidget);
+      expect(find.text('0 / 10 题'), findsOneWidget);
+      expect(quest.checkedIn, isFalse);
+
+      await quest.recordAnswered(10);
+      await tester.pumpAndSettle();
+      expect(find.text('10 / 10 题 · 已打卡'), findsOneWidget);
+      expect(quest.checkedIn, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('开始入口固定 10 题，无玩法选择', (tester) async {
+      final profile = await seedProfile((2020, 9));
+      final store = await ProgressStore.load(topicId: kPoetryTopic.id);
+      final quest = await DailyQuest.load();
+      await pumpAt(
+        tester,
+        HomePage(
+          store: store,
+          topic: kPoetryTopic,
+          profile: profile,
+          dailyQuest: quest,
+          onSwitchTopic: (_) {},
+        ),
+      );
+      expect(find.text('快问快答'), findsNothing);
+      expect(find.text('开始生涯'), findsNothing);
+
+      await tester.tap(find.text('开始答题'));
+      await tester.pumpAndSettle();
+      final page = tester.widget<QuizPage>(find.byType(QuizPage));
+      expect(page.session.total, 10);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('每日目标可在设置页调整并持久化', (tester) async {
+      final store = await ProgressStore.load(topicId: kPoetryTopic.id);
+      final profile = await UserProfile.load();
+      final quest = await DailyQuest.load();
+      await pumpAt(
+        tester,
+        SettingsPage(
+          store: store,
+          topic: kPoetryTopic,
+          profile: profile,
+          dailyQuest: quest,
+        ),
+      );
+      expect(find.text('每日任务'), findsOneWidget);
+      expect(find.text('每日目标 10 题'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('增加 5 题'));
+      await tester.pumpAndSettle();
+      expect(quest.goal, 15);
+      expect(find.text('每日目标 15 题'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('减少 5 题'));
+      await tester.pumpAndSettle();
+      expect(quest.goal, 10);
+
+      final reloaded = await DailyQuest.load();
+      expect(reloaded.goal, 10, reason: '目标改动应落盘');
       expect(tester.takeException(), isNull);
     });
   });
@@ -461,6 +545,22 @@ void main() {
           .length;
       expect(done, greaterThan(0), reason: '记完账后应有已练条目');
       expect(find.text('$done / ${inScope.length} 首'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('结算页显示今日任务进度与打卡状态', (tester) async {
+      final session = buildSession(
+        engine: QuizEngine(poems: kPoetryTopic.entries, random: Random(6)),
+        topic: kPoetryTopic,
+        count: 5,
+        grade: GradeLevel.g1,
+      );
+      final quest = await DailyQuest.load();
+      await quest.recordAnswered(10);
+
+      await pumpAt(tester, ResultPage(session: session, dailyQuest: quest));
+      expect(find.text('今日任务'), findsOneWidget);
+      expect(find.text('10 / 10 题 · 已打卡'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

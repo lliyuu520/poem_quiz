@@ -265,14 +265,15 @@ void main() {
         ),
       );
       expect(find.textContaining(expectGradeOf(2018, 9).title), findsWidgets);
-      // 三种玩法仍齐全。
-      for (final mode in GameMode.values) {
-        expect(find.text(mode.title), findsOneWidget);
-      }
+      // 玩法卡已收敛为唯一的开始入口 + 今日任务卡。
+      expect(find.text('今日任务'), findsOneWidget);
+      expect(find.text('快问快答'), findsNothing);
+      expect(find.text('错题重练'), findsNothing);
+      expect(find.text('生涯模式'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('数学首页按学龄推算，标题与玩法文案随科目走', (tester) async {
+    testWidgets('数学首页按学龄推算，今日任务卡随科目展示', (tester) async {
       final store = await ProgressStore.load(topicId: kMathTopic.id);
       final profile = await loadProfile(birth: (2018, 9));
       await pumpAt(
@@ -288,8 +289,9 @@ void main() {
       expect(find.text('数学'), findsWidgets);
       expect(find.text('内容'), findsNothing);
       expect(find.textContaining(expectGradeOf(2018, 9).title), findsWidgets);
-      // 玩法改为横排 chip，验证科目名在 chip 副文案之外仍可见（标题与玩法标题）。
-      expect(find.text('生涯模式'), findsOneWidget);
+      // 科目名在标题里仍可见；今日任务卡全局只有一张。
+      expect(find.text('今日任务'), findsOneWidget);
+      expect(find.text('生涯模式'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -410,7 +412,6 @@ void main() {
           total: 1,
           topic: topic,
           plan: planOfGrade(GradeLevel.g2, topic),
-          careerMode: false,
         );
         await pumpAt(
           tester,
@@ -533,7 +534,6 @@ void main() {
           total: 1,
           topic: kEnglishTopic,
           plan: planOfGrade(GradeLevel.g1, kEnglishTopic),
-          careerMode: false,
         );
 
     testWidgets('认词义题答题时题干不给插画，判题后反馈卡补上', (tester) async {
@@ -589,7 +589,6 @@ void main() {
         total: 1,
         topic: kEnglishTopic,
         plan: planOfGrade(GradeLevel.g1, kEnglishTopic),
-        careerMode: false,
       );
       await pumpAt(
         tester,
@@ -817,7 +816,6 @@ void main() {
         total: 1,
         topic: kPoetryTopic,
         plan: planOfGrade(GradeLevel.g3, kPoetryTopic),
-        careerMode: false,
       );
       await pumpAt(
         tester,
@@ -863,7 +861,6 @@ void main() {
         total: 1,
         topic: kMathTopic,
         plan: planOfGrade(GradeLevel.g1, kMathTopic),
-        careerMode: false,
       );
       await pumpAt(
         tester,
@@ -926,7 +923,6 @@ void main() {
             total: 1,
             topic: kMathTopic,
             plan: planOfGrade(GradeLevel.g1, kMathTopic),
-            careerMode: false,
           );
           await pumpAt(
             tester,
@@ -976,7 +972,6 @@ void main() {
           total: 1,
           topic: kPoetryTopic,
           plan: planOfGrade(GradeLevel.g1, kPoetryTopic),
-          careerMode: false,
         );
         // 宽屏走 _wideLayout 的 enlarged 题干，布线（clueRevealed /
         // onRevealClue）与窄屏一致。
@@ -1011,7 +1006,7 @@ void main() {
       ('手机', phone),
       ('平板横屏', tabletLandscape),
     ]) {
-      testWidgets('$name 渲染出生年月与生涯模式区', (tester) async {
+      testWidgets('$name 渲染出生年月与每日任务区', (tester) async {
         final store = await ProgressStore.load(topicId: kPoetryTopic.id);
         final profile = await loadProfile(birth: (2018, 9));
         await pumpAt(
@@ -1023,7 +1018,8 @@ void main() {
         expect(find.text('学龄'), findsOneWidget);
         expect(find.text('2018 年 9 月'), findsOneWidget);
         expect(find.textContaining('推荐学龄：'), findsOneWidget);
-        expect(find.text('生涯模式'), findsOneWidget);
+        expect(find.text('每日任务'), findsOneWidget);
+        expect(find.text('生涯模式'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }
