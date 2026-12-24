@@ -200,28 +200,37 @@ class _QuizPageState extends State<QuizPage> {
   /// 宽屏（平板横屏）：舞台式双栏。
   ///
   /// 题干在左栏垂直居中，判题前后纹丝不动（填空题的字块要原位补字）；
-  /// 选项在右栏垂直居中，反馈卡与主按钮收在右栏底部。
+  /// 选项、反馈卡、主按钮自上而下排在右栏的**正常布局流**里。
   ///
-  /// 底部操作区占**固定高度**，左右两栏都从可用高度里扣掉这块，因此两栏的
-  /// 视觉中心始终对齐、也不随判题变化。早先让底部区按内容撑高时有两个问题：
-  /// 判题后反馈卡比占位高，右栏选项会被顶上去；把底部区移到两栏之外则会让
-  /// 左栏变矮、题干随位移。
+  /// 早先右栏是「选项占满 + 固定 184dp 底部槽」，反馈卡塞在槽内的
+  /// SingleChildScrollView/AnimatedSize 里：展开后正文被槽底的主按钮盖住，
+  /// 只露出标题和半行诗。现在反馈卡自己按内容撑高，超高时它**自身**在
+  /// [_wideFeedbackMaxHeight] 上限内滚动，按钮排在它下面，永不覆盖正文。
   ///
-  /// 取值＝12 间距 + 反馈槽 96 + 12 间距 + 按钮 56 + 余量。反馈卡正文
-  /// 超出 96 时在槽位内部滚动（见 [footer]），不再撑高。
+  /// 左栏题干居中时扣掉的底部预留：它只决定题干的视觉中心位置（与右侧
+  /// 选项中心平齐），不再裁切任何内容。判题前后恒定，题干位置不动。
   static const double _wideFooterReserve = 184;
 
+  /// 反馈卡在宽屏右栏可占的最大高度。超出的长正文在卡片内部滚动，
+  /// 不会把「下一题」挤出屏幕，也不会盖住正文。
+  static const double _wideFeedbackMaxHeight = 288;
+
   Widget _wideLayout(BuildContext context) {
-    final footer = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        const SizedBox(height: 12),
-        Expanded(
-          // 反馈内容超高时在槽位内部滚动，不撑破固定高度把选项顶走。
-          // 贴底部对齐：短内容紧邻主按钮，中间不留一段空白；反馈卡变高时
-          // 向上长，按钮位置不变。
-          child: Align(
-            alignment: Alignment.bottomCenter,
+    // 反馈卡在判题前后占同一个位置：未判题放占位卡，判题后换成真实卡。
+    // 卡片高度变化时靠 AnimatedSize 过渡，下面按钮的位置跟随卡片下移，
+    // 不再出现「判完题按钮浮在卡片上」的层叠。
+    final feedbackSlot = LayoutBuilder(
+      builder: (context, constraints) {
+        // 右栏可用高度比上限还小时（横屏矮窗口），按可用高度收紧，
+        // 避免反馈卡把 Expanded 的选项区挤成负高。
+        final available = constraints.maxHeight;
+        final maxHeight = available < _wideFeedbackMaxHeight
+            ? available
+            : _wideFeedbackMaxHeight;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
             child: SingleChildScrollView(
               child: AnimatedSize(
                 duration: const Duration(milliseconds: 200),
@@ -230,17 +239,17 @@ class _QuizPageState extends State<QuizPage> {
                 child: _verdict == null
                     ? const _FeedbackPlaceholder()
                     : _Feedback(
+                        key: _feedbackKey,
                         question: _question,
                         correct: _verdict!,
                         topic: widget.session.topic,
+                        bodyWide: true,
                       ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        _nextButton(),
-      ],
+        );
+      },
     );
 
     return ContentFrame(
@@ -252,7 +261,8 @@ class _QuizPageState extends State<QuizPage> {
           Expanded(
             flex: 3,
             child: Padding(
-              // 左栏同样扣掉底栏预留，题干中心才与右侧选项中心平齐。
+              // 左栏同样扣掉右栏的底部预留，题干中心才与右侧选项中心平齐。
+              // 判题前后都固定，题干位置纹丝不动。
               padding: const EdgeInsets.only(bottom: _wideFooterReserve),
               child: LayoutBuilder(
                 builder: (context, constraints) => SingleChildScrollView(
@@ -287,20 +297,33 @@ class _QuizPageState extends State<QuizPage> {
           Expanded(
             flex: 2,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                const SizedBox(height: 12),
                 Expanded(
+                  // 选项贴上半区的底部：超高竖屏（866×1386）上半区空余很大，
+                  // Center 会在选项与反馈之间留出近 1/4 屏的空洞；贴底对齐
+                  // 让选项紧邻反馈卡，剩余空间留在选项上方作舞台留白，
+                  // 而不是夹在选项与反馈之间形成断层。反馈卡长高时这里自然
+                  // 收缩，上下仍在正常布局流里，不互相覆盖。
                   child: LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           minHeight: constraints.maxHeight,
                         ),
-                        child: Center(child: _answerArea(enlarged: true)),
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: _answerArea(enlarged: true),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                SizedBox(height: _wideFooterReserve, child: footer),
+                const SizedBox(height: 16),
+                feedbackSlot,
+                const SizedBox(height: 12),
+                _nextButton(),
               ],
             ),
           ),
@@ -403,13 +426,26 @@ class _QuizPageState extends State<QuizPage> {
         title: Text('退出本局？', style: serif(18)),
         content: Text('当前进度不会保存。', style: serif(14, color: AppColors.inkSoft)),
         actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('继续答题'),
-          ),
+          // 退出是破坏性操作，弱化；「继续答题」是推荐选择，用朱红实心按钮
+          // 突出，孩子扫一眼就知道点哪里回到题目。
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('退出', style: TextStyle(color: AppColors.seal)),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.error,
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: const Text('退出'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.seal,
+              foregroundColor: AppColors.card,
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: const Text('继续答题'),
           ),
         ],
       ),
@@ -1264,6 +1300,7 @@ class _Feedback extends StatefulWidget {
     required this.question,
     required this.correct,
     required this.topic,
+    this.bodyWide = false,
   });
 
   final Question question;
@@ -1272,6 +1309,10 @@ class _Feedback extends StatefulWidget {
   /// 科目决定「出处摘要 + 正文」怎么排版：诗词是「唐 · 李白《静夜思》」+ 全文，
   /// 拼音是「重 · zhòng」+ 组词示例（拼音条目的 lines 存的是组词示例）。
   final Topic topic;
+
+  /// 宽屏右栏（expanded 档）：摘要留在上方，正文在自己的滚动区内全文可读，
+  /// 即使长诗全文也不会伸到按钮底下被裁切。
+  final bool bodyWide;
 
   @override
   State<_Feedback> createState() => _FeedbackState();
@@ -1283,6 +1324,10 @@ class _FeedbackState extends State<_Feedback> {
   /// 却要滑很久。约两行（15pt × 1.7 × 2 ≈ 51dp，留一点余量）先截断，
   /// 点一下看全文，学习页里看完整的。
   static const double _collapsedHeight = 56;
+
+  /// 宽屏正文滚动区高度：约四行（15pt × 1.7 行高 ≈ 102dp）再留一点余量。
+  /// 长诗全文在这个高度内滚动，卡片整体不再随诗句行数撑高。
+  static const double _wideBodyMaxHeight = 110;
 
   bool _expanded = false;
 
@@ -1315,6 +1360,114 @@ class _FeedbackState extends State<_Feedback> {
         }
       },
       child: _bodyText(fontSize, color: color),
+    );
+  }
+
+  /// 窄屏正文：摘要在上、正文在下，长正文默认收起，点击整块展开。
+  Widget _narrowBody(Color color, Widget body) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          widget.topic.displaySummaryOf(widget.question.poem),
+          style: TextStyle(
+            fontSize: 14,
+            color: AppColors.inkSoft,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (_overflows && !_expanded)
+          // 收起态：整块可点展开，底部淡出 + 「展开全文」提示。
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = true),
+            child: Stack(
+              children: <Widget>[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: _collapsedHeight,
+                  ),
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: 1.0,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: 0,
+                        maxHeight: double.infinity,
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: body,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.only(top: 18),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const <double>[0, 1],
+                        colors: <Color>[
+                          (widget.correct
+                                  ? AppColors.jadeSoft
+                                  : AppColors.sealSoft)
+                              .withValues(alpha: 0),
+                          widget.correct
+                              ? AppColors.jadeSoft
+                              : AppColors.sealSoft,
+                        ],
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.expand_more,
+                          size: 14,
+                          color: color.withValues(alpha: 0.9),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '展开全文',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: color.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          body,
+      ],
+    );
+  }
+
+  /// 宽屏正文：在自己的滚动区内全文可读。
+  ///
+  /// 不复用窄屏的收起逻辑——宽屏右栏窄、卡片又高，折叠后孩子得先展开、
+  /// 再在卡片里滚，两步操作没必要；直接给正文一个定高滚动区，诗句完整
+  /// 可读、滚动止于卡片内部，绝不会伸到按钮底下。
+  Widget _wideBody() {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: _wideBodyMaxHeight),
+      child: SingleChildScrollView(
+        child: _bodyText(16, color: AppColors.ink),
+      ),
     );
   }
 
@@ -1374,6 +1527,9 @@ class _FeedbackState extends State<_Feedback> {
           const SizedBox(height: 10),
           Divider(color: color.withValues(alpha: 0.2), height: 1),
           const SizedBox(height: 10),
+          // 宽屏反馈卡：摘要留在上方，正文给一个定高滚动区，长诗全文
+          // 在卡片内部滚动，不会被下面的按钮裁切。英语插画自带高度，
+          // 正文短，仍走窄屏那套排版。
           // 英语单词判题后配插画：答题时题干不给图（认词义画图等于给答案），
           // 判完再补上，让「听到的音 / 拼出的词 / 中文释义 / 图形」在这里对齐。
           if (hasEnglishArt(question.poem.title))
@@ -1395,8 +1551,9 @@ class _FeedbackState extends State<_Feedback> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      // 插画旁的正文不参与限高：旁边有图压着高度，展开逻辑
-                      // 会把图下方的空间拉扯得很怪，这类正文本来也短。
+                      // 插画旁的正文不参与限高：旁边有图压着高度，
+                      // 展开逻辑会把图下方的空间拉扯得很怪，这类
+                      // 正文本来也短。
                       Text(
                         question.note.isNotEmpty
                             ? question.note
@@ -1413,93 +1570,24 @@ class _FeedbackState extends State<_Feedback> {
                 ),
               ],
             )
-          else ...<Widget>[
-            Text(
-              topic.displaySummaryOf(question.poem),
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.inkSoft,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 6),
-            if (_overflows && !_expanded)
-              // 收起态：整块可点展开，底部淡出 + 「展开全文」提示。
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _expanded = true),
-                child: Stack(
-                  children: <Widget>[
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxHeight: _collapsedHeight,
-                      ),
-                      child: ClipRect(
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          heightFactor: 1.0,
-                          child: OverflowBox(
-                            alignment: Alignment.topCenter,
-                            minHeight: 0,
-                            maxHeight: double.infinity,
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: body,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.only(top: 18),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const <double>[0, 1],
-                            colors: <Color>[
-                              (widget.correct
-                                      ? AppColors.jadeSoft
-                                      : AppColors.sealSoft)
-                                  .withValues(alpha: 0),
-                              widget.correct
-                                  ? AppColors.jadeSoft
-                                  : AppColors.sealSoft,
-                            ],
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.expand_more,
-                              size: 14,
-                              color: color.withValues(alpha: 0.9),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '展开全文',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: color.withValues(alpha: 0.9),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+          else if (widget.bodyWide)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  topic.displaySummaryOf(question.poem),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.inkSoft,
+                    height: 1.45,
+                  ),
                 ),
-              )
-            else
-              body,
-          ],
+                const SizedBox(height: 6),
+                _wideBody(),
+              ],
+            )
+          else
+            _narrowBody(color, body),
         ],
       ),
     );

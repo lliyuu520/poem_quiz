@@ -352,60 +352,80 @@ class _HomePageState extends State<HomePage> {
     final isBoard = widget.topic.isBoardGame;
     final aboveLevel = !isBoard && _plan.aboveLevel;
     final roomy = MediaQuery.sizeOf(context).height >= 1000;
-    return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _TitleBlock(
-            store: _store,
-            topic: widget.topic,
-            onSettings: _openSettings,
-            onPlaySudoku: _onPlaySudoku,
-            onExitSudoku: _onExitSudoku,
-          ),
-          const SizedBox(height: 14),
-          _TopicTabs(
-            currentTopic: widget.topic,
-            topics: widget.topics ?? kTopics,
-            isTopicLocked: _isBlocked,
-            onSelectGroup: _onSelectGroup,
-            onSelectTopic: _onSelectTopic,
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, inner) => SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                child: ConstrainedBox(
-                  constraints:
-                      BoxConstraints(minHeight: inner.maxHeight),
-                  // 主体簇在页签以下的剩余空间里垂直居中：只给顶部加固定
-                  // 间距的话，所有空白都会堆在底部，视觉重心顶置。
-                  // 用 Center 而非 IntrinsicHeight——玩法卡里有 LayoutBuilder。
-                  child: Center(
-                    child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _TitleBlock(
+          store: _store,
+          topic: widget.topic,
+          onSettings: _openSettings,
+          onPlaySudoku: _onPlaySudoku,
+          onExitSudoku: _onExitSudoku,
+        ),
+        const SizedBox(height: 14),
+        _TopicTabs(
+          currentTopic: widget.topic,
+          topics: widget.topics ?? kTopics,
+          isTopicLocked: _isBlocked,
+          onSelectGroup: _onSelectGroup,
+          onSelectTopic: _onSelectTopic,
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          // 整页不滚动：标题与两级页签已在 Column 顶部钉住，这里用 Center
+          // 把玩法簇放进剩余空间正中；只有簇本身高于剩余空间时，才让
+          // SingleChildScrollView 在簇内部滚动，避免出现页面级滚动条
+          // 和「标题与玩法之间一大片空白、玩法簇偏下」。
+          child: Center(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: isBoard
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        _SudokuStages(
+                          store: _store,
+                          selected: _difficulty,
+                          onSelect: (d) => setState(() => _difficulty = d),
+                          horizontal: true,
+                        ),
+                        SizedBox(height: roomy ? 28 : 20),
+                        PrimaryButton(
+                          label: '开始${_difficulty.title}',
+                          icon: Icons.play_arrow_rounded,
+                          onPressed: _start,
+                        ),
+                        SizedBox(height: roomy ? 18 : 14),
+                        Center(
+                          child: Text(
+                            '离线可玩 · 共 ${SudokuDifficulty.values.length} 档',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.inkFaint,
+                              letterSpacing: 0.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: <Widget>[
                         Expanded(
                           flex: 44,
-                          child: isBoard
-                              ? _SudokuStages(
-                                  store: _store,
-                                  selected: _difficulty,
-                                  onSelect: (d) =>
-                                      setState(() => _difficulty = d),
-                                  horizontal: false,
-                                )
-                              : (aboveLevel
-                                  ? _LevelNotice(
-                                      plan: _plan, topic: widget.topic)
-                                  : widget.topic.graded
-                                      ? _ScopeCard(
-                                          plan: _plan,
+                          child: aboveLevel
+                              ? _LevelNotice(
+                                  plan: _plan, topic: widget.topic)
+                              : widget.topic.graded
+                                  ? _ScopeCard(
+                                      plan: _plan,
                                       topic: widget.topic,
                                       onTap: _pickScope,
                                     )
-                                  : _TopicIntro(topic: widget.topic)),
+                                  : _TopicIntro(topic: widget.topic),
                         ),
                         const SizedBox(width: 24),
                         Expanded(
@@ -414,65 +434,55 @@ class _HomePageState extends State<HomePage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              if (!isBoard) ...<Widget>[
-                                // stretch 让三张卡强制等高：卡片内容行数不同
-                                // 时，默认居中会让选中卡比邻居矮一截，选中态
-                                // 看起来像被压下去了。
-                                IntrinsicHeight(
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: <Widget>[
-                                      for (final mode
-                                          in GameMode.values) ...<Widget>[
-                                        Expanded(
-                                          child: _ModeChip(
-                                            mode: mode,
-                                            topic: widget.topic,
-                                            selected: mode == _mode,
-                                            onTap: () =>
-                                                setState(() => _mode = mode),
-                                            wide: true,
-                                            roomy: roomy,
-                                          ),
+                              // stretch 让三张卡强制等高：卡片内容行数不同
+                              // 时，默认居中会让选中卡比邻居矮一截，选中态
+                              // 看起来像被压下去了。
+                              IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    for (final mode
+                                        in GameMode.values) ...<Widget>[
+                                      Expanded(
+                                        child: _ModeChip(
+                                          mode: mode,
+                                          topic: widget.topic,
+                                          selected: mode == _mode,
+                                          onTap: () =>
+                                              setState(() => _mode = mode),
+                                          wide: true,
+                                          roomy: roomy,
                                         ),
-                                        if (mode != GameMode.values.last)
-                                          const SizedBox(width: 12),
-                                      ],
+                                      ),
+                                      if (mode != GameMode.values.last)
+                                        const SizedBox(width: 12),
                                     ],
-                                  ),
+                                  ],
                                 ),
-                                SizedBox(height: roomy ? 28 : 20),
-                              ],
+                              ),
+                              SizedBox(height: roomy ? 28 : 20),
                               PrimaryButton(
-                                label: isBoard
-                                    ? '开始${_difficulty.title}'
-                                    : aboveLevel
-                                        ? '本科目高于当前学龄'
-                                        : (_mode.isCareer
-                                            ? '开始生涯'
-                                            : '开始答题'),
-                                icon: isBoard
-                                    ? Icons.play_arrow_rounded
-                                    : aboveLevel
-                                        ? Icons.lock_outline
-                                        : Icons.play_arrow_rounded,
+                                label: aboveLevel
+                                    ? '本科目高于当前学龄'
+                                    : (_mode.isCareer
+                                        ? '开始生涯'
+                                        : '开始答题'),
+                                icon: aboveLevel
+                                    ? Icons.lock_outline
+                                    : Icons.play_arrow_rounded,
                                 onPressed: aboveLevel ? null : _start,
                               ),
-                              if (!isBoard) ...<Widget>[
-                                SizedBox(height: roomy ? 18 : 14),
-                                _SecondaryEntries(
-                                  store: _store,
-                                  topic: widget.topic,
-                                ),
-                              ],
+                              SizedBox(height: roomy ? 18 : 14),
+                              _SecondaryEntries(
+                                store: _store,
+                                topic: widget.topic,
+                              ),
                               SizedBox(height: roomy ? 24 : 20),
                               Center(
                                 child: Text(
-                                  isBoard
-                                      ? '离线可玩 · 共 ${SudokuDifficulty.values.length} 档'
-                                      : '共 ${widget.topic.entries.length} ${widget.topic.unit} · '
-                                          '已掌握 ${_store.masteredPoemIds.length} · 离线可玩',
+                                  '共 ${widget.topic.entries.length} ${widget.topic.unit} · '
+                                  '已掌握 ${_store.masteredPoemIds.length} · 离线可玩',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 14,
@@ -487,13 +497,10 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

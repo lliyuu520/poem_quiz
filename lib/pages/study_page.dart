@@ -22,6 +22,13 @@ class StudyPage extends StatefulWidget {
 class _StudyPageState extends State<StudyPage> {
   static const String _allGroups = '全部';
 
+  /// 单列与双列共用的行间距。
+  static const double _tileGap = 12;
+
+  /// 列表底部留白：比旧的 24 宽裕，滚到底时最后一张卡完整可见，
+  /// 下面还留一段明显空隙，不会贴着屏幕底边被裁掉。
+  static const double _listBottomPadding = 40;
+
   String _group = _allGroups;
   String _query = '';
   final TextEditingController _controller = TextEditingController();
@@ -190,43 +197,85 @@ class _StudyPageState extends State<StudyPage> {
                           ),
                         )
                       : AdaptiveBuilder(
-                          builder: (context, size) => size.isExpanded
-                              // 宽屏双列分摊：一屏能看到的条目翻倍，
-                              // 不再把单张卡片拉成整宽的空行。
-                              ? SingleChildScrollView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    8,
-                                    20,
-                                    24,
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Expanded(
-                                        child: _tileColumn(poems, 0, mastered),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _tileColumn(poems, 1, mastered),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : ListView.separated(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    8,
-                                    20,
-                                    24,
-                                  ),
-                                  itemCount: poems.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, i) =>
-                                      _studyTile(context, poems[i], mastered),
-                                ),
+                          builder: (context, size) {
+                            // 单列与双列共用的列表边距，只有底边为「滚到底
+                            // 仍有留白」单独放宽；两种档位用同一个Padding
+                            // 契约，切换窗口档时底部手感一致。
+                            final pad = EdgeInsets.fromLTRB(
+                              20,
+                              8,
+                              20,
+                              _listBottomPadding,
+                            );
+                            return size.isExpanded
+                                // 宽屏双列：用「行」而不是左右各自拼一列。
+                                // 每行 IntrinsicHeight + stretch 量出两张卡
+                                // 的最高者并把它们拉到同高，标题基线对齐；
+                                // 行间固定 _tileGap，避免左右列各插分隔块
+                                // 导致相邻行间距忽大忽小。
+                                ? SingleChildScrollView(
+                                    padding: pad,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: <Widget>[
+                                        for (var i = 0;
+                                            i < poems.length;
+                                            i += 2) ...<Widget>[
+                                          if (i > 0)
+                                            const SizedBox(height: _tileGap),
+                                          if (i + 1 < poems.length)
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: <Widget>[
+                                                  Expanded(
+                                                    child: _studyTile(context,
+                                                        poems[i], mastered),
+                                                  ),
+                                                  const SizedBox(
+                                                      width: _tileGap),
+                                                  Expanded(
+                                                    child: _studyTile(context,
+                                                        poems[i + 1], mastered),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          else
+                                          // 奇数最后一行：用空占位补右列，
+                                          // 让末卡与上面的卡保持同宽，不突然
+                                          // 拉成整行；IntrinsicHeight 同时保证
+                                          // 它和空占位生成的这一行高度正常。
+                                          IntrinsicHeight(
+                                            child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: <Widget>[
+                                                Expanded(
+                                                  child: _studyTile(context,
+                                                      poems[i], mastered),
+                                                ),
+                                                const SizedBox(width: _tileGap),
+                                                const Expanded(
+                                                    child: SizedBox.shrink()),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    padding: pad,
+                                    itemCount: poems.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: _tileGap),
+                                    itemBuilder: (context, i) =>
+                                        _studyTile(context, poems[i], mastered),
+                                  );
+                          },
                         ),
                 ),
               ],
@@ -260,20 +309,6 @@ class _StudyPageState extends State<StudyPage> {
           mastered: !isMastered,
         ),
       ),
-    );
-  }
-
-  /// 宽屏双列中的一列：按奇偶下标分摊条目，列内仍是可展开卡。
-  Widget _tileColumn(List<Poem> poems, int offset, Set<String> mastered) {
-    final tiles = <Widget>[];
-    for (var i = offset; i < poems.length; i += 2) {
-      if (tiles.isNotEmpty) tiles.add(const SizedBox(height: 12));
-      tiles.add(_studyTile(context, poems[i], mastered));
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: tiles,
     );
   }
 }

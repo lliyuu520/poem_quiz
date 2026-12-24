@@ -355,92 +355,101 @@ class _SettingsPageState extends State<SettingsPage> {
       children: const <Widget>[_UpdateSection()],
     );
 
+    // 标题钉在内容区顶部：ContentFrame 在宽屏用 Center 包内容，矮内容会被
+    // 整体垂直居中（平板上表现为标题落到约 1/3 屏高）。这里用 Column 撑满
+    // 可用高度，把多出的空白留在卡片组下方，返回键与标题始终贴顶。
+    final header = Row(
+      children: <Widget>[
+        IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(
+            Icons.arrow_back,
+            size: 20,
+            color: AppColors.inkSoft,
+          ),
+          tooltip: '返回',
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '设置',
+          style: serif(
+            20,
+            weight: FontWeight.w600,
+            spacing: 3,
+          ),
+        ),
+      ],
+    );
+
+    // 宽屏两列按高度均衡分组（学龄+账号+关于 | 练习范围+生涯），
+    // 避免原「学龄+范围+账号 | 生涯+关于」左高右矮在右下留大空洞。
+    // 卡片组靠上排列，滚动只发生在卡片区，标题不受影响。
+    final wideCards = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              birthSection,
+              _sectionGap,
+              accountSection,
+              _sectionGap,
+              aboutSection,
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              scopeSection,
+              _sectionGap,
+              careerSection,
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final narrowCards = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        birthSection,
+        _sectionGap,
+        scopeSection,
+        _sectionGap,
+        accountSection,
+        _sectionGap,
+        careerSection,
+        _sectionGap,
+        aboutSection,
+      ],
+    );
+
     return Scaffold(
       body: PaperBackground(
         child: SafeArea(
           // AdaptiveBuilder 在 ContentFrame 外侧量窗口宽：内侧会被限宽
           // 减内边距压到 840 以下，平板上误判成 medium。
           child: AdaptiveBuilder(
-            builder: (context, size) {
-              final wide = size.isExpanded;
-              return ContentFrame(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          IconButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              size: 20,
-                              color: AppColors.inkSoft,
-                            ),
-                            tooltip: '返回',
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '设置',
-                            style: serif(
-                              20,
-                              weight: FontWeight.w600,
-                              spacing: 3,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (wide)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  birthSection,
-                                  _sectionGap,
-                                  scopeSection,
-                                  _sectionGap,
-                                  accountSection,
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  careerSection,
-                                  _sectionGap,
-                                  aboutSection,
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            birthSection,
-                            _sectionGap,
-                            scopeSection,
-                            _sectionGap,
-                            accountSection,
-                            _sectionGap,
-                            careerSection,
-                            _sectionGap,
-                            aboutSection,
-                          ],
-                        ),
-                    ],
+            builder: (context, size) => ContentFrame(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  header,
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: size.isExpanded ? wideCards : narrowCards,
+                    ),
                   ),
-                ),
-              );
-            },
+                ],
+              ),
+            ),
           ),
         ),
       ),
