@@ -350,7 +350,7 @@ class _GroupChip extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 13,
-                  color: selected ? Colors.white : AppColors.inkSoft,
+                  color: selected ? AppColors.card : AppColors.inkSoft,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   letterSpacing: 1,
                 ),

@@ -190,7 +190,7 @@ class _WrongBookPageState extends State<WrongBookPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('清空', style: TextStyle(color: AppColors.seal)),
+            child: const Text('清空', style: TextStyle(color: AppColors.error)),
           ),
         ],
       ),

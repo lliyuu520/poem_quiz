@@ -749,6 +749,7 @@ class _TopicChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      label: locked ? '$label，高于当前学龄，不可选' : label,
       selected: selected,
       button: true,
       enabled: !locked,
@@ -779,27 +780,43 @@ class _TopicChip extends StatelessWidget {
                       ? AppColors.line
                       : selected
                       ? AppColors.seal
-                      : AppColors.line,
+                      : AppColors.lineStrong,
                   width: 1,
                 ),
               ),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: compact ? 14 : 15,
-                  fontWeight: selected && !locked
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                  color: locked
-                      ? AppColors.inkFaint
-                      : selected
-                      ? AppColors.card
-                      : AppColors.inkSoft,
-                  letterSpacing: compact ? 1 : 2,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  if (locked) ...<Widget>[
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 13,
+                      color: AppColors.disabledText,
+                    ),
+                    const SizedBox(width: 3),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: selected && !locked
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: locked
+                            ? AppColors.disabledText
+                            : selected
+                            ? AppColors.card
+                            : AppColors.inkSoft,
+                        letterSpacing: compact ? 1 : 2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1517,7 +1534,9 @@ class _PickChip extends StatelessWidget {
         color: selected ? AppColors.seal : AppColors.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: selected ? AppColors.seal : AppColors.line),
+          side: BorderSide(
+            color: selected ? AppColors.seal : AppColors.lineStrong,
+          ),
         ),
         child: InkWell(
           onTap: onTap,
@@ -1530,7 +1549,7 @@ class _PickChip extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 13,
-                color: selected ? Colors.white : AppColors.inkSoft,
+                color: selected ? AppColors.card : AppColors.inkSoft,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 letterSpacing: 1,
               ),
@@ -1591,7 +1610,7 @@ class _TierTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: selected ? AppColors.seal : AppColors.line,
+                    color: selected ? AppColors.seal : AppColors.lineStrong,
                     width: selected ? 5 : 1.4,
                   ),
                 ),
@@ -1815,93 +1834,100 @@ class _StageCard extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: selected ? AppColors.seal : AppColors.line,
+                color: selected ? AppColors.seal : AppColors.lineStrong,
                 width: selected ? 5 : 1.4,
               ),
             ),
           )
         : const SizedBox(height: 18);
 
-    return Opacity(
-      opacity: unlocked ? 1 : 0.75,
-      child: Semantics(
-        button: unlocked,
-        enabled: unlocked,
-        selected: selected,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: unlocked ? onTap : null,
-            borderRadius: BorderRadius.circular(12),
-            child: InkCard(
-              padding: vertical
-                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 14)
-                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              borderColor: selected ? AppColors.seal : null,
-              child: vertical
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        badge,
-                        const SizedBox(height: 8),
-                        Text(
-                          level.title,
-                          textAlign: TextAlign.center,
-                          style: serif(
-                            15,
-                            weight: FontWeight.w600,
-                            spacing: 2,
-                          ),
+    return Semantics(
+      button: unlocked,
+      enabled: unlocked,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: unlocked ? onTap : null,
+          borderRadius: BorderRadius.circular(12),
+          child: InkCard(
+            padding: vertical
+                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 14)
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            borderColor: !unlocked
+                ? AppColors.line
+                : selected
+                ? AppColors.seal
+                : null,
+            child: vertical
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      badge,
+                      const SizedBox(height: 8),
+                      Text(
+                        level.title,
+                        textAlign: TextAlign.center,
+                        style: serif(
+                          15,
+                          color: unlocked ? null : AppColors.disabledText,
+                          weight: FontWeight.w600,
+                          spacing: 2,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.inkSoft,
-                            height: 1.3,
-                          ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: unlocked
+                              ? AppColors.inkSoft
+                              : AppColors.inkFaint,
+                          height: 1.3,
                         ),
-                        const SizedBox(height: 8),
-                        dot,
-                      ],
-                    )
-                  : Row(
-                      children: <Widget>[
-                        badge,
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                level.title,
-                                style: serif(
-                                  15,
-                                  weight: FontWeight.w600,
-                                  spacing: 2,
-                                ),
+                      ),
+                      const SizedBox(height: 8),
+                      dot,
+                    ],
+                  )
+                : Row(
+                    children: <Widget>[
+                      badge,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              level.title,
+                              style: serif(
+                                15,
+                                color: unlocked ? null : AppColors.disabledText,
+                                weight: FontWeight.w600,
+                                spacing: 2,
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                subtitle,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.inkSoft,
-                                  height: 1.35,
-                                ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: unlocked
+                                    ? AppColors.inkSoft
+                                    : AppColors.inkFaint,
+                                height: 1.35,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        if (unlocked) dot,
-                      ],
-                    ),
-            ),
+                      ),
+                      if (unlocked) dot,
+                    ],
+                  ),
           ),
         ),
       ),

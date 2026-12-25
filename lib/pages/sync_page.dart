@@ -116,7 +116,7 @@ class _SyncPageState extends State<SyncPage> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('覆盖', style: TextStyle(color: AppColors.seal)),
+              child: const Text('覆盖', style: TextStyle(color: AppColors.error)),
             ),
           ],
         ),
@@ -152,7 +152,7 @@ class _SyncPageState extends State<SyncPage> {
               },
               child: const Text(
                 '保留本地',
-                style: TextStyle(color: AppColors.seal),
+                style: TextStyle(color: AppColors.error),
               ),
             ),
           ],

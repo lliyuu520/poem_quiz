@@ -49,6 +49,7 @@ class SpeakButton extends StatefulWidget {
 class _SpeakButtonState extends State<SpeakButton> {
   bool _loading = false;
   bool _failed = false;
+  bool _pressed = false;
 
   Future<void> _play() async {
     final key = widget.audioKey;
@@ -67,40 +68,57 @@ class _SpeakButtonState extends State<SpeakButton> {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.color ?? AppColors.english;
+    final c = widget.color ?? AppColors.seal;
     final enabled = widget.audioKey != null && !_loading;
+    final semanticLabel = widget.audioKey == null || _failed
+        ? '暂无音频'
+        : _loading
+        ? '正在加载音频'
+        : widget.rate < 1.0
+        ? '慢速朗读'
+        : (widget.label ?? '朗读');
 
     // 转圈尺寸要 clamp：`size * 0.36` 在 size=40 时只有 14px，
     // 再被 Center 挤压后几乎看不见，看起来像「点了没反应」。
     final spinnerSize = (widget.size * 0.42).clamp(18.0, 30.0);
 
-    final button = SizedBox(
-      width: widget.size,
-      height: widget.size,
-      // 用 GestureDetector 而不是只靠 InkWell：这个按钮会被放进
-      // 不同父级（答题卡片、填空题干、列表项），其中有的不在 Material 上下文里，
-      // InkWell 会静默失效（点击无响应、也没有水波纹）。
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? _play : null,
-        child: Material(
-          color: _failed ? AppColors.line : c.withValues(alpha: 0.12),
-          shape: const CircleBorder(),
-          child: Center(
-            child: _loading
-                ? SizedBox(
-                    width: spinnerSize,
-                    height: spinnerSize,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.6,
-                      valueColor: AlwaysStoppedAnimation<Color>(c),
+    final button = Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        // 用 GestureDetector 而不是只靠 InkWell：这个按钮会被放进
+        // 不同父级（答题卡片、填空题干、列表项），其中有的不在 Material 上下文里，
+        // InkWell 会静默失效（点击无响应、也没有水波纹）。
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? _play : null,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+          child: Material(
+            color: _failed
+                ? AppColors.line
+                : c.withValues(alpha: _pressed ? 0.24 : 0.12),
+            shape: const CircleBorder(),
+            child: Center(
+              child: _loading
+                  ? SizedBox(
+                      width: spinnerSize,
+                      height: spinnerSize,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.6,
+                        valueColor: AlwaysStoppedAnimation<Color>(c),
+                      ),
+                    )
+                  : Icon(
+                      _failed ? Icons.volume_off : Icons.volume_up_rounded,
+                      size: widget.size * 0.5,
+                      color: _failed ? AppColors.inkFaint : c,
                     ),
-                  )
-                : Icon(
-                    _failed ? Icons.volume_off : Icons.volume_up_rounded,
-                    size: widget.size * 0.5,
-                    color: _failed ? AppColors.inkFaint : c,
-                  ),
+            ),
           ),
         ),
       ),
@@ -197,7 +215,7 @@ class EnglishPrompt extends StatelessWidget {
               ),
               if (key != null) ...<Widget>[
                 const SizedBox(width: 12),
-                SpeakButton(audioKey: key, size: enlarged ? 52 : 44),
+                SpeakButton(audioKey: key, size: enlarged ? 52 : 48),
               ],
             ],
           ),

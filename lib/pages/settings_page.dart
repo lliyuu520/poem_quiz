@@ -148,7 +148,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('退出', style: TextStyle(color: AppColors.seal)),
+            child: const Text('退出', style: TextStyle(color: AppColors.error)),
           ),
         ],
       ),

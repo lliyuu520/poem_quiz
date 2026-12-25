@@ -204,16 +204,16 @@ class _LoginPageState extends State<LoginPage> {
                         InkCard(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
-                          color: AppColors.sealSoft,
+                          color: AppColors.errorSoft,
                           child: Row(
                             children: <Widget>[
                               const Icon(Icons.error_outline,
-                                  size: 18, color: AppColors.seal),
+                                  size: 18, color: AppColors.error),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   _error!,
-                                  style: serif(13, color: AppColors.seal),
+                                  style: serif(13, color: AppColors.error),
                                 ),
                               ),
                             ],

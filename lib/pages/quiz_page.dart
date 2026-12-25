@@ -1388,7 +1388,7 @@ class _CharTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 判题后：答案字标绿，其余不变；答错时错选的字标红。
-    Color border = AppColors.line;
+    Color border = verdict == null ? AppColors.lineStrong : AppColors.line;
     Color bg = AppColors.card;
     Color fg = AppColors.ink;
 
@@ -1555,11 +1555,11 @@ class _FeedbackState extends State<_Feedback> {
                         colors: <Color>[
                           (widget.correct
                                   ? AppColors.jadeSoft
-                                  : AppColors.sealSoft)
+                                  : AppColors.errorSoft)
                               .withValues(alpha: 0),
                           widget.correct
                               ? AppColors.jadeSoft
-                              : AppColors.sealSoft,
+                              : AppColors.errorSoft,
                         ],
                       ),
                     ),
