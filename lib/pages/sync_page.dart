@@ -8,6 +8,8 @@ import '../theme/app_theme.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/common.dart';
 
+enum _SyncStatus { info, success, error }
+
 /// 云同步页：逐科目列出本地进度，手动上传或下载。
 ///
 /// 不做自动同步、不做后台轮询——所有网络请求都由按钮触发。冲突时弹窗让
@@ -34,6 +36,14 @@ class _SyncPageState extends State<SyncPage> {
   /// 正在同步的科目 id，null 表示空闲。
   String? _busyTopic;
   String? _message;
+  _SyncStatus _status = _SyncStatus.info;
+
+  void _setMessage(String? message, [_SyncStatus status = _SyncStatus.info]) {
+    setState(() {
+      _message = message;
+      _status = status;
+    });
+  }
 
   Future<void> _upload(Topic topic) async {
     if (_busyTopic != null) return;
@@ -54,7 +64,7 @@ class _SyncPageState extends State<SyncPage> {
         },
       );
       if (!mounted) return;
-      setState(() => _message = '「${topic.name}」已上传（云端版本 $next）');
+      _setMessage('「${topic.name}」已上传（云端版本 $next）', _SyncStatus.success);
     } on CloudConflict catch (e) {
       if (!mounted) return;
       await _showConflict(topic, e);
@@ -63,7 +73,7 @@ class _SyncPageState extends State<SyncPage> {
         Navigator.of(context).pop(true); // 回设置页，由它跳登录
         return;
       }
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) _setMessage(e.message, _SyncStatus.error);
     } finally {
       if (mounted) setState(() => _busyTopic = null);
     }
@@ -79,7 +89,7 @@ class _SyncPageState extends State<SyncPage> {
       final cloud = await widget.account.fetchSave(topic.id);
       if (cloud == null || cloud.snapshot == null) {
         if (!mounted) return;
-        setState(() => _message = '云端还没有「${topic.name}」的存档');
+        _setMessage('云端还没有「${topic.name}」的存档');
         return;
       }
       final localEmpty = widget.stores[topic.id]!.isEmpty;
@@ -88,13 +98,16 @@ class _SyncPageState extends State<SyncPage> {
       await widget.stores[topic.id]!.applySnapshot(cloud.snapshot!);
       await widget.account.rememberVersion(topic.id, cloud.version);
       if (!mounted) return;
-      setState(() => _message = '「${topic.name}」已从云端恢复（版本 ${cloud.version}）');
+      _setMessage(
+        '「${topic.name}」已从云端恢复（版本 ${cloud.version}）',
+        _SyncStatus.success,
+      );
     } on AccountException catch (e) {
       if (e.unauthorized && mounted) {
         Navigator.of(context).pop(true);
         return;
       }
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) _setMessage(e.message, _SyncStatus.error);
     } finally {
       if (mounted) setState(() => _busyTopic = null);
     }
@@ -166,9 +179,9 @@ class _SyncPageState extends State<SyncPage> {
       await widget.stores[topic.id]!.applySnapshot(cloud!.snapshot!);
       await widget.account.rememberVersion(topic.id, cloud.version);
       if (!mounted) return;
-      setState(() => _message = '「${topic.name}」已改用云端存档');
+      _setMessage('「${topic.name}」已改用云端存档', _SyncStatus.success);
     } on AccountException catch (e) {
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) _setMessage(e.message, _SyncStatus.error);
     } finally {
       if (mounted) setState(() => _busyTopic = null);
     }
@@ -187,9 +200,9 @@ class _SyncPageState extends State<SyncPage> {
         },
       );
       if (!mounted) return;
-      setState(() => _message = '本地进度已上传（云端版本 $next）');
+      _setMessage('本地进度已上传（云端版本 $next）', _SyncStatus.success);
     } on AccountException catch (e) {
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) _setMessage(e.message, _SyncStatus.error);
     } finally {
       if (mounted) setState(() => _busyTopic = null);
     }
@@ -197,11 +210,23 @@ class _SyncPageState extends State<SyncPage> {
 
   @override
   Widget build(BuildContext context) {
+    final messageFg = switch (_status) {
+      _SyncStatus.success => AppColors.jade,
+      _SyncStatus.error => AppColors.error,
+      _SyncStatus.info => AppColors.inkSoft,
+    };
+    final messageBg = switch (_status) {
+      _SyncStatus.success => AppColors.jadeSoft,
+      _SyncStatus.error => AppColors.errorSoft,
+      _SyncStatus.info => AppColors.card,
+    };
     return Scaffold(
       body: PaperBackground(
         child: SafeArea(
-          child: AdaptiveBuilder(
-            builder: (context, size) => ContentFrame(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ContentFrame(
+              maxWidth: 720,
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,7 +258,18 @@ class _SyncPageState extends State<SyncPage> {
                     InkCard(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
-                      child: Text(_message!, style: serif(13)),
+                      color: messageBg,
+                      borderColor: switch (_status) {
+                        _SyncStatus.success =>
+                          AppColors.jade.withValues(alpha: 0.45),
+                        _SyncStatus.error =>
+                          AppColors.error.withValues(alpha: 0.45),
+                        _SyncStatus.info => AppColors.lineStrong,
+                      },
+                      child: Text(
+                        _message!,
+                        style: serif(13, color: messageFg),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -269,19 +305,37 @@ class _SyncPageState extends State<SyncPage> {
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                onPressed:
-                                    busy ? null : () => _download(topic),
-                                icon: const Icon(Icons.cloud_download_outlined),
-                                color: AppColors.inkSoft,
-                                tooltip: '从云端下载',
-                              ),
-                              IconButton(
-                                onPressed: busy ? null : () => _upload(topic),
-                                icon: const Icon(Icons.cloud_upload_outlined),
-                                color: AppColors.seal,
-                                tooltip: '上传到云端',
-                              ),
+                              if (busy)
+                                const SizedBox(
+                                  width: 96,
+                                  height: 48,
+                                  child: Center(
+                                    child: SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.seal,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else ...<Widget>[
+                                IconButton(
+                                  onPressed: () => _download(topic),
+                                  icon: const Icon(
+                                      Icons.cloud_download_outlined),
+                                  color: AppColors.inkSoft,
+                                  tooltip: '从云端下载',
+                                ),
+                                IconButton(
+                                  onPressed: () => _upload(topic),
+                                  icon: const Icon(
+                                      Icons.cloud_upload_outlined),
+                                  color: AppColors.seal,
+                                  tooltip: '上传到云端',
+                                ),
+                              ],
                             ],
                           ),
                         );

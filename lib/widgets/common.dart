@@ -145,7 +145,7 @@ class PrimaryButton extends StatelessWidget {
             border: Border.all(color: AppColors.lineStrong),
           ),
           child: Center(
-            child: _content(AppColors.disabledText, false),
+            child: _content(AppColors.disabledText, loading),
           ),
         ),
       );
