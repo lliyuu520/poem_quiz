@@ -233,7 +233,7 @@ flutter build apk --release           # → build/app/outputs/flutter-apk/app-re
 - **数独 9×9 手机是「总览 → 放大填格」两步交互**（2026-11-28）：总览态整盘 + 引导文案、没有键盘；点任意格进入放大态，渲染单宫 3×3（每格 ≥48dp），键盘在放大态出现；放大哪一宫由选中格推导，撤销挪动选中格时视图自动跟跳。**不要回退成单屏小格直接填**——360dp 手机单格只有 36~41dp，低于触控底线且 TalkBack 点不准。4×4 与平板维持整盘直填。
 - `AppColors` 里仍有科目色（`pinyin` 青 / `math` 赭 / `sudoku` 靛 / `chengyu` 绛紫 / `english` 靛青），以及 `Topic.accent` / `Topic.accentSoft` / `Topic.seal` 字段。**这些当前不接 UI**，保留兼容；新增科目不用管它们。
 - **首页整页不滚动**：窄屏 `Column + Expanded + Spacer`，范围卡下方是一张紧凑的今日任务卡（`_DailyTaskCard`，答满显示「已打卡」）；宽屏标题与页签钉顶、玩法簇整体垂直居中（`_wideHomeBody`，玩法簇内部才允许滚动），超高竖屏切 roomy 变体。没有「关卡/练习范围/每日任务」分隔标题。加区块前先确认整页放得下，优先压缩而不是改成滚动。
-- 首页右上角是书本图标 `Icons.auto_stories_outlined`，不再有印章文案。
+- 学科页首页右上角是「玩数独」chip + 设置齿轮图标（`Icons.settings_outlined`）；书本图标 `Icons.auto_stories_outlined` 用于数独首页的「去学习」chip，不再有印章文案。
 
 ## 迭代与交付门禁
 
