@@ -176,7 +176,7 @@ class _StudyPageState extends State<StudyPage> {
                     runSpacing: 8,
                     children: <Widget>[
                       for (final g in _groups)
-                        _GroupChip(
+                        AppChoiceChip(
                           label: g,
                           selected: g == _group,
                           onTap: () => setState(() => _group = g),
@@ -307,56 +307,6 @@ class _StudyPageState extends State<StudyPage> {
         onPressed: () => widget.store.markMastered(
           poem.id,
           mastered: !isMastered,
-        ),
-      ),
-    );
-  }
-}
-
-class _GroupChip extends StatelessWidget {
-  const _GroupChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? AppColors.seal : AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: selected ? AppColors.seal : AppColors.lineStrong,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: selected ? AppColors.card : AppColors.inkSoft,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  letterSpacing: 1,
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

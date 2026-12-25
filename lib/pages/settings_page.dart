@@ -208,7 +208,7 @@ class _SettingsPageState extends State<SettingsPage> {
         const SizedBox(height: 10),
         const Text(
           '在首页「练习范围」卡里可随时调整',
-          style: TextStyle(fontSize: 11, color: AppColors.inkFaint, height: 1.4),
+          style: TextStyle(fontSize: 12, color: AppColors.inkFaint, height: 1.4),
         ),
         const SizedBox(height: 12),
         PrimaryButton(
@@ -249,7 +249,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ? '进度不会自动上传，进入云同步手动选择科目上传或下载。'
               : '登录可在多台设备间同步进度；不登录也能照常离线使用。',
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: AppColors.inkSoft,
             height: 1.4,
           ),
@@ -523,7 +523,7 @@ class _BirthRow extends StatelessWidget {
                           ? '推荐学龄：${rec.title} · ${rec.subtitle}'
                           : '推荐学龄按出生年月自动推算，可随时手动调整练习范围',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: AppColors.inkSoft,
                         height: 1.35,
                       ),
@@ -834,7 +834,7 @@ class _UpdateSectionState extends State<_UpdateSection> {
           '新版本下载后由系统安装器完成安装，可能需要「安装未知应用」授权。'
           '仅点击检查时联网。',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: AppColors.inkFaint,
             height: 1.5,
           ),

@@ -263,6 +263,61 @@ class KeyValueRow extends StatelessWidget {
   }
 }
 
+/// 单选 chip：练习范围、回顾档位与学习页分组共用。
+///
+/// 选中朱红底卡片字、未选中卡片底 `lineStrong` 描边，最小高度 48dp。
+class AppChoiceChip extends StatelessWidget {
+  const AppChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.seal : AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: selected ? AppColors.seal : AppColors.lineStrong,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            // 不用 alignment 让 Container 撑满 Wrap 行宽，保持随文字收窄。
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: selected ? AppColors.card : AppColors.inkSoft,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 分隔用的细线 + 中间小字。
 class RuleDivider extends StatelessWidget {
   const RuleDivider({super.key, this.label});

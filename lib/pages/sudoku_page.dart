@@ -651,7 +651,7 @@ class _SudokuPageState extends State<SudokuPage> {
           _difficulty.remark,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: AppColors.inkFaint,
             height: 1.5,
           ),

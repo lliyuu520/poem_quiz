@@ -725,8 +725,8 @@ class _TopicGrid extends StatelessWidget {
 
 /// 二级子科目的块状方格。选中时朱红底 + 白字，未选中是宣纸卡片底 + 细描边。
 ///
-/// [compact]（窄屏）压到 44dp 高、字号 14、内边距收紧，为的是让语文 8 个
-/// 子科目两行排完——首页整页不滚动是硬约束。宽屏回到 48dp 触控目标。
+/// [compact]（窄屏）字号 14、内边距收紧，高度与宽屏一致保持 48dp 触控目标，
+/// 让语文 8 个子科目两行排完——首页整页不滚动是硬约束。
 ///
 /// [locked] 表示该科目高于推算学龄：压成淡底淡字、不可点。用 `IgnorePointer`
 /// 而不是把 `onTap` 传 null——`InkWell` 在 `onTap` 为空时连水波纹都没有，
@@ -762,7 +762,7 @@ class _TopicChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(9),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
-              constraints: BoxConstraints(minHeight: compact ? 44 : 48),
+              constraints: const BoxConstraints(minHeight: 48),
               alignment: Alignment.center,
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 4 : 16,
@@ -1306,7 +1306,7 @@ class _ScopeSheetState extends State<_ScopeSheet> {
                   Text(
                     '推荐：${widget.recommendation.title}',
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: AppColors.inkFaint,
                     ),
                   ),
@@ -1316,7 +1316,7 @@ class _ScopeSheetState extends State<_ScopeSheet> {
               Text(
                 widget.recommendation.subtitle,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: AppColors.inkSoft,
                   height: 1.4,
                 ),
@@ -1326,30 +1326,30 @@ class _ScopeSheetState extends State<_ScopeSheet> {
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  _PickChip(
+                  AppChoiceChip(
                     label: '跟随推荐',
                     selected: _scope.kind == ScopeKind.recommended,
                     onTap: () => _selectKind(ScopeKind.recommended),
                   ),
                   for (var g = _minGrade; g <= _maxGrade; g++)
-                    _PickChip(
+                    AppChoiceChip(
                       label: _gradeLabel(g),
                       selected:
                           _scope.kind == ScopeKind.grade && _scope.to == g,
                       onTap: () => _selectGrade(g),
                     ),
-                  _PickChip(
+                  AppChoiceChip(
                     label: '区间',
                     selected: _scope.kind == ScopeKind.range,
                     onTap: () => _selectKind(ScopeKind.range),
                   ),
                   if (_topic.hasExtension)
-                    _PickChip(
+                    AppChoiceChip(
                       label: '仅拓展',
                       selected: _scope.kind == ScopeKind.extensionOnly,
                       onTap: () => _selectKind(ScopeKind.extensionOnly),
                     ),
-                  _PickChip(
+                  AppChoiceChip(
                     label: '全库',
                     selected: _scope.kind == ScopeKind.all,
                     onTap: () => _selectKind(ScopeKind.all),
@@ -1403,7 +1403,7 @@ class _ScopeSheetState extends State<_ScopeSheet> {
                   ),
                   subtitle: const Text(
                     '在教材范围之外少量混入课外名篇',
-                    style: TextStyle(fontSize: 11, color: AppColors.inkFaint),
+                    style: TextStyle(fontSize: 12, color: AppColors.inkFaint),
                   ),
                 ),
               ],
@@ -1423,7 +1423,7 @@ class _ScopeSheetState extends State<_ScopeSheet> {
                   runSpacing: 8,
                   children: <Widget>[
                     for (final r in ReviewMode.values)
-                      _PickChip(
+                      AppChoiceChip(
                         label: switch (r) {
                           ReviewMode.off => '只练本档',
                           ReviewMode.standard => '标准回顾',
@@ -1460,7 +1460,7 @@ class _ScopeSheetState extends State<_ScopeSheet> {
               Text(
                 '可出 ${preview.poolSize} ${_topic.unit} · ${preview.optionCount} 个选项',
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: AppColors.inkFaint,
                   height: 1.4,
                 ),
@@ -1513,54 +1513,6 @@ class _ScopeSheetState extends State<_ScopeSheet> {
   }
 }
 
-/// 单选 chip：范围/回顾用。
-class _PickChip extends StatelessWidget {
-  const _PickChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? AppColors.seal : AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: selected ? AppColors.seal : AppColors.lineStrong,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: selected ? AppColors.card : AppColors.inkSoft,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 难度策略选项：标题 + 一句说明，与玩法卡同样的视觉。
 class _TierTile extends StatelessWidget {
   const _TierTile({
@@ -1597,7 +1549,7 @@ class _TierTile extends StatelessWidget {
                     Text(
                       tier.remark,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: AppColors.inkSoft,
                       ),
                     ),
@@ -1644,7 +1596,7 @@ class _TopicIntro extends StatelessWidget {
           Text(
             topic.intro,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: AppColors.inkSoft,
               height: 1.5,
             ),
@@ -1700,7 +1652,7 @@ class _LevelNotice extends StatelessWidget {
           Text(
             '换个科目就行；确实想练，可在设置里调整出生年月。',
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: AppColors.inkFaint,
               height: 1.5,
             ),
@@ -1883,7 +1835,7 @@ class _StageCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: unlocked
                               ? AppColors.inkSoft
                               : AppColors.inkFaint,

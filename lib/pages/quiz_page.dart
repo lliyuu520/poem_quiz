@@ -1575,7 +1575,7 @@ class _FeedbackState extends State<_Feedback> {
                         Text(
                           '展开全文',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: color.withValues(alpha: 0.9),
                           ),

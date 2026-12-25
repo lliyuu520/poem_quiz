@@ -134,7 +134,7 @@ class _SpeakButtonState extends State<SpeakButton> {
         Text(
           _failed ? '暂无音频' : widget.label!,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             color: AppColors.inkFaint,
             letterSpacing: 0.5,
           ),
